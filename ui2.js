@@ -241,7 +241,19 @@ window.UI = (function () {
       st += '<span class="pitem" id="strip-' + s.key + '">' + ico(s.icon, 'pi ' + s.icon) +
         '<b>' + s.label + '</b><i id="sv-' + s.key + '">0</i></span>';
     });
-    document.getElementById('strip').innerHTML = st;
+    var sp = document.getElementById('strip');
+    sp.innerHTML = st;
+    if (!sp.__wrapped) {
+      sp.__wrapped = 1;
+      var tr = document.createElement('div');
+      tr.className = 'strip-track';
+      while (sp.firstChild) tr.appendChild(sp.firstChild);
+      var cl = tr.cloneNode(true), ks = [].slice.call(cl.childNodes), ii;
+      var ids = cl.querySelectorAll('[id]');
+      for (ii = 0; ii < ids.length; ii++) ids[ii].removeAttribute('id');
+      for (ii = 0; ii < ks.length; ii++) tr.appendChild(ks[ii]);
+      sp.appendChild(tr);
+    }
   }
 
   /* ------------------------------- تحديث القيم ------------------------------- */
