@@ -32,11 +32,12 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#08111c;font
 
 /* ---------------- top bar ---------------- */
 .topbar{position:absolute;top:0;left:0;right:0;height:112px;
-  background:linear-gradient(180deg,#3d74b4 0%,#245a92 42%,#1b4372 76%,#153257 100%);
-  border-bottom:5px solid #d8b45a;
-  box-shadow:0 8px 20px rgba(0,0,0,.45),inset 0 2px 0 rgba(255,255,255,.30),inset 0 -14px 22px rgba(0,0,0,.18)}
-.topbar:after{content:'';position:absolute;left:0;right:0;bottom:-9px;height:4px;
-  background:linear-gradient(180deg,#8a6720,rgba(138,103,32,0))}
+  background:linear-gradient(180deg,rgba(28,62,104,.97) 0%,rgba(23,52,90,.95) 46%,rgba(18,40,70,.88) 78%,rgba(14,32,58,.30) 100%);
+  border-bottom:2px solid rgba(216,180,90,.85);
+  box-shadow:0 6px 18px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.22)}
+.topbar:after{content:'';position:absolute;left:0;right:0;bottom:-16px;height:16px;
+  background:linear-gradient(180deg,rgba(14,32,58,.30),rgba(14,32,58,0));
+  pointer-events:none}
 .ava-wrap{position:absolute;left:16px;top:8px;width:104px;height:100px;padding:4px;
   background:linear-gradient(160deg,#f7e3a8,#c8a44e 45%,#8a6720);
   clip-path:polygon(50% 0,100% 24%,100% 76%,50% 100%,0 76%,0 24%);
