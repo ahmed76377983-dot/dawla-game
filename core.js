@@ -272,7 +272,7 @@ window.G = (function () {
       sanction: 0,
       unrest: 12,
       cab: { fin: { lv: 1, tr: 0, loy: 70 }, def: { lv: 1, tr: 1, loy: 68 }, int: { lv: 1, tr: 2, loy: 72 }, frn: { lv: 1, tr: 3, loy: 66 } },
-      build: [], offers: [], heat: false, shares: { def: 25, edu: 25, hea: 25, inf: 25 },
+      build: [], offers: [], heat: false, shares: { def: 25, edu: 25, hea: 25, inf: 25 }, corrupt: 22, black: 18,
       water: 58, stock: { food: 45, fuel: 40 },
       fac: { youth: 55, army: 62, biz: 50, clergy: 48 },
       groups: [], black: 0,
@@ -533,6 +533,23 @@ window.G = (function () {
         note('اقترضت ' + amt + ' مليار بفائدة ' + Math.round(S.loanRate * 1000) / 10 + '%', 'mid');
         return { ok: true, msg: 'اقترضت ' + amt + ' مليار — الدين ' + S.debt.toFixed(1) + ' وفائدته ارتفعت' };
       }
+      case 'anticorrupt': {
+        if (!spend(1)) return noOrders();
+        if (S.res.budget < 10) return { ok: false, msg: 'الميزانية لا تكفي لحملة بهذا الحجم' };
+        S.res.budget -= 10;
+        S.corrupt = Math.max(0, (S.corrupt == null ? 22 : S.corrupt) - 14);
+        S.res.popularity = clamp(S.res.popularity + 2, 0, 100);
+        note('حملة ضد الفساد: الفساد نزل إلى ' + Math.round(S.corrupt) + '%', 'good');
+        return { ok: true, msg: 'الفساد الآن ' + Math.round(S.corrupt) + '%' };
+      }
+      case 'regulate': {
+        if (!spend(1)) return noOrders();
+        S.black = Math.max(0, (S.black == null ? 18 : S.black) - 12);
+        S.res.budget += 4;
+        S.res.popularity = clamp(S.res.popularity - 3, 0, 100);
+        note('تقنين السوق السوداء: دخل 4B وشعبية -3', 'mid');
+        return { ok: true, msg: 'السوق السوداء الآن ' + Math.round(S.black) + '%' };
+      }
       case 'repay': {
         if (!spend(1)) return noOrders();
         var pay = Math.min(15, S.debt, S.res.budget);
@@ -760,6 +777,10 @@ window.G = (function () {
     expense += wars * 2.2;
     var sh = S.shares || { def: 25, edu: 25, hea: 25, inf: 25 };
     income += (sh.inf - 25) * 0.035;
+    if (S.corrupt == null) S.corrupt = 22;
+    if (S.black == null) S.black = 18;
+    income -= S.corrupt * 0.035;
+    income += S.black * 0.022;
     var interest = S.debt * (S.loanRate || 0.012);
     expense += interest;
     income += S.cab.fin.lv * 0.35 * (S.cab.fin.loy / 100);
@@ -792,6 +813,8 @@ window.G = (function () {
     var uD = 0.5 + (S.res.food < 40 ? 1.2 : 0) + (S.res.energy < 40 ? 1.0 : 0) + wars * 0.7 +
       (S.taxRate === 2 ? 1.2 : 0) - (S.taxRate === 0 ? 0.8 : 0) - S.cab.int.lv * 0.55 -
       (S.res.popularity > 65 ? 0.5 : 0) - S.cab.int.lv * 0.25 * (S.cab.int.loy / 100) + rnd(-0.6, 0.6);
+    S.corrupt = clamp(S.corrupt + (S.min.taxes * 0.25) - (S.min.laws * 0.3) - 0.2 + rnd(-0.5, 0.5), 0, 100);
+    S.black = clamp(S.black + (S.res.food < 45 ? 0.9 : 0.2) + (S.taxRate === 2 ? 0.8 : 0) - 0.15, 0, 100);
     S.unrest = clamp(S.unrest + uD, 0, 100);
     S.res.budget = Math.max(-50, S.res.budget);
 
