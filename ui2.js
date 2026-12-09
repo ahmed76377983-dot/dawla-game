@@ -328,9 +328,11 @@ window.UI = (function () {
     var s = window.innerWidth / 1920;
     var FS = window.FSZ || {};
 
-    /* لا أعلام على الخريطة */
+    /* لا اعلام على الخريطة */
     var gs = svgEl.querySelectorAll('g[data-iso]');
     for (i = 0; i < gs.length; i++) gs[i].style.display = 'none';
+    var fis = svgEl.querySelectorAll('image.fl');
+    for (i = 0; i < fis.length; i++) fis[i].style.display = 'none';
 
     /* اسم واحد لكل دولة، وحجمه يتبع مساحة الدولة */
     var ts = svgEl.querySelectorAll('text.lh, text.lt');
@@ -355,7 +357,7 @@ window.UI = (function () {
         w: fm * 0.60 * (L0.t.textContent || '').length, h: fm * 1.12 });
     }
     list.sort(function (a, b) { return b.fs - a.fs; });
-    var placed = [];
+    var placed = [], hud = hudRects();
     for (i = 0; i < list.length; i++) {
       var L = list[i], ok = true;
       for (j = 0; j < placed.length && ok; j++) {
@@ -363,9 +365,37 @@ window.UI = (function () {
         if (Math.abs(L.x - P.x) < (L.w + P.w) / 2 + 0.8 &&
             Math.abs(L.y - P.y) < (L.h + P.h) / 2 + 0.6) ok = false;
       }
+      if (ok) {
+        L.t.style.display = '';
+        L.t.setAttribute('font-size', (L.fs / Math.max(0.4, k * s)).toFixed(2));
+        L.t.__fsz = L.fs;
+        if (!clearOfHUD(L.t, hud)) ok = false;
+      }
       L.t.style.display = ok ? '' : 'none';
-      if (ok) { L.t.__fsz = L.fs; placed.push(L); }
+      if (ok) placed.push(L);
     }
+  }
+
+  /* مستطيلات الواجهة: لا يُرسم اسم تحتها ولا نصفه خارج الشاشة */
+  function hudRects() {
+    var out = [];
+    var sel = '#ui .topbar, #ui .cflag, #ui .stats, #ui .strip, #ui .dateplate, #ui .ava-wrap, #ui .vip, #ui .topright-btns, #ui button.btn';
+    var ns = document.querySelectorAll(sel), i;
+    for (i = 0; i < ns.length; i++) {
+      var r = ns[i].getBoundingClientRect();
+      if (r.width > 4 && r.height > 4) out.push({ l: r.left - 3, t: r.top - 3, r: r.right + 3, b: r.bottom + 3 });
+    }
+    return out;
+  }
+  function clearOfHUD(el, hud) {
+    var b = el.getBoundingClientRect();
+    if (b.width <= 0 || b.height <= 0) return true;
+    if (b.left < 2 || b.top < 2 || b.right > window.innerWidth - 2 || b.bottom > window.innerHeight - 2) return false;
+    for (var i = 0; i < hud.length; i++) {
+      var h = hud[i];
+      if (b.left < h.r && b.right > h.l && b.top < h.b && b.bottom > h.t) return false;
+    }
+    return true;
   }
 
   /* حجم اسم الدولة ثابت على الشاشة: يُحسب مرة من مساحة الدولة، ولا يتغير مع تكبير الكاميرا */
