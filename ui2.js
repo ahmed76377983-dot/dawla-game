@@ -1206,62 +1206,17 @@ window.UI = (function () {
     ov.style.overflow = 'hidden';
   }
 
-  /* توسيط دولة اللاعب (واسمها) داخل الشريط المرئي على الشاشات الأفقية */
+  /* العرض الافتراضي: العالم كله على الشاشة، والاسماء بحجم مساحة كل دولة */
   function frameHome(sh) {
     if (!mapwrap) return;
     mapwrap.style.height = '1080px';
     mapwrap.style.bottom = 'auto';
-    var full = sh >= 1070;
-    var bandTop, bandBot, bandMid;
-    if (full) {
-      mapwrap.style.top = '0px';
-      mapwrap.style.height = '';
-      mapwrap.style.bottom = '0px';
-      bandTop = 0; bandBot = 1080;
-    } else {
-      bandTop = 116; bandBot = sh;
-    }
-    bandMid = (bandTop + bandBot) / 2;
-    var me = G.state().me, ax = null, top = null, bot = null, fs = 0;
-    var lb = svgEl.querySelector('text.lh[data-iso="' + me + '"]');
-    var fl = svgEl.querySelector('image.fl[data-iso="' + me + '"]');
-    if (fl) {
-      ax = parseFloat(fl.getAttribute('x')) + parseFloat(fl.getAttribute('width')) / 2;
-      top = parseFloat(fl.getAttribute('y'));
-      bot = top + parseFloat(fl.getAttribute('height'));
-    }
-    if (lb) {
-      ax = parseFloat(lb.getAttribute('x')) || ax;
-      fs = (lb.__f !== undefined ? lb.__f : (parseFloat(lb.getAttribute('font-size')) || 0));
-      if (top === null) { top = parseFloat(lb.getAttribute('y')); bot = top; }
-      else { bot = Math.max(bot, parseFloat(lb.getAttribute('y')) || bot); }
-    }
-    if (top === null || isNaN(top)) {
-      var p = svgEl.querySelector('path.c[data-iso="' + me + '"]');
-      if (p && p.getBBox) { var bb = p.getBBox(); top = bb.y; bot = bb.y + bb.height; ax = bb.x + bb.width / 2; }
-    }
-    if (top === null || isNaN(top)) { mapwrap.style.top = bandTop + 'px'; return; }
-    var midY = (top + (isNaN(bot) || bot === null ? top : bot)) / 2;
-    var s = window.innerWidth / 1920, k = 1;
-    if (fs > 0 && s > 0) k = Math.max(1, Math.min(3, 16 / (fs * s)));
-    if (k > 1.05) {
-      if (!full) mapwrap.style.top = bandTop + 'px';
-      mz.k = k;
-      mz.x = 960 - (ax || 960) * k;
-      mz.y = bandMid - midY * k;
-      clampMap();
-      svgEl.__defK = mz.k;
-      applyMap();
-      if (window.requestAnimationFrame) requestAnimationFrame(function () { scaleLabels(mz.k); });
-      return;
-    }
+    mapwrap.style.top = '0px';
     mz.k = 1; mz.x = 0; mz.y = 0;
     svgEl.__defK = 1;
     applyMap();
     scaleLabels(1);
-    if (full) { mapwrap.style.top = '0px'; return; }
-    var T = Math.round(bandMid - midY);
-    mapwrap.style.top = Math.max(bandBot - 1080, Math.min(bandTop, T)) + 'px';
+    if (window.requestAnimationFrame) requestAnimationFrame(function () { scaleLabels(mz.k); });
   }
 
   function fit() {
