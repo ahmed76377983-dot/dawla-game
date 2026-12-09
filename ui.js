@@ -332,9 +332,10 @@ window.UI = (function () {
       var x = parseFloat(t.getAttribute('x')), y = parseFloat(t.getAttribute('y'));
       if (isNaN(x) || isNaN(y)) continue;
       var txt = t.textContent || '';
+      var fm = f / Math.max(0.4, k);
       list.push({
         t: t, f: f, iso: t.getAttribute('data-iso') || '', x: x, y: y,
-        w: f * 0.56 * txt.length, h: f * 1.12
+        w: fm * 0.62 * txt.length, h: fm * 1.18
       });
     }
     list.sort(function (a, b) {
@@ -344,7 +345,7 @@ window.UI = (function () {
     });
     var placed = [];
     for (i = 0; i < list.length; i++) {
-      var L = list[i], ok = L.f * k >= 8.5;
+      var L = list[i], ok = L.f * (window.innerWidth / 1920) >= 5.5;
       for (j = 0; j < placed.length && ok; j++) {
         var P = placed[j];
         if (Math.abs(L.x - P.x) < (L.w + P.w) / 2 + 1.5 &&
@@ -1162,13 +1163,17 @@ window.UI = (function () {
     if (!mapwrap) return;
     mapwrap.style.height = '1080px';
     mapwrap.style.bottom = 'auto';
-    if (sh >= 1070) {
+    var full = sh >= 1070;
+    var bandTop, bandBot, bandMid;
+    if (full) {
       mapwrap.style.top = '0px';
       mapwrap.style.height = '';
       mapwrap.style.bottom = '0px';
-      return;
+      bandTop = 0; bandBot = 1080;
+    } else {
+      bandTop = 116; bandBot = sh;
     }
-    var bandTop = 116, bandBot = sh, bandMid = (bandTop + bandBot) / 2;
+    bandMid = (bandTop + bandBot) / 2;
     var me = G.state().me, ax = null, top = null, bot = null, fs = 0;
     var lb = svgEl.querySelector('text.lh[data-iso="' + me + '"]');
     var fl = svgEl.querySelector('image.fl[data-iso="' + me + '"]');
@@ -1192,10 +1197,10 @@ window.UI = (function () {
     var s = window.innerWidth / 1920, k = 1;
     if (fs > 0 && s > 0) k = Math.max(1, Math.min(3, 16 / (fs * s)));
     if (k > 1.05) {
-      mapwrap.style.top = bandTop + 'px';
+      if (!full) mapwrap.style.top = bandTop + 'px';
       mz.k = k;
-      mz.x = 1152 - (ax || 960) * k;
-      mz.y = bandMid - bandTop - midY * k;
+      mz.x = 960 - (ax || 960) * k;
+      mz.y = bandMid - midY * k;
       clampMap();
       applyMap();
       return;
@@ -1203,6 +1208,7 @@ window.UI = (function () {
     mz.k = 1; mz.x = 0; mz.y = 0;
     applyMap();
     scaleLabels(1);
+    if (full) { mapwrap.style.top = '0px'; return; }
     var T = Math.round(bandMid - midY);
     mapwrap.style.top = Math.max(bandBot - 1080, Math.min(bandTop, T)) + 'px';
   }
