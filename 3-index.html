@@ -732,6 +732,9 @@ window.G = (function () {
       unrest: 12,
       cab: { fin: { lv: 1, tr: 0, loy: 70 }, def: { lv: 1, tr: 1, loy: 68 }, int: { lv: 1, tr: 2, loy: 72 }, frn: { lv: 1, tr: 3, loy: 66 } },
       build: [], offers: [], heat: false,
+      water: 58, stock: { food: 45, fuel: 40 },
+      fac: { youth: 55, army: 62, biz: 50, clergy: 48 },
+      groups: [], black: 0,
       news: [], reports: [], last: null
     };
     save();
@@ -753,6 +756,11 @@ window.G = (function () {
       if (!S.build) S.build = [];
       if (!S.offers) S.offers = [];
       if (S.unrest == null) S.unrest = 12;
+      if (S.water == null) S.water = 58;
+      if (!S.stock) S.stock = { food: 45, fuel: 40 };
+      if (!S.fac) S.fac = { youth: 55, army: 62, biz: 50, clergy: 48 };
+      if (!S.groups) S.groups = [];
+      if (S.black == null) S.black = 0;
       return true;
     } catch (e) { return false; }
   }
@@ -1142,6 +1150,37 @@ window.G = (function () {
         save();
         return { ok: true, msg: S.heat ? 'خريطة الولاء مفعّلة' : 'خريطة الولاء متوقفة' };
       }
+      case 'suppress': {
+        var gi = parseInt(iso, 10);
+        var gp = S.groups[gi];
+        if (!gp) return { ok: false, msg: 'لا يوجد تنظيم مسلح بهذا الاسم' };
+        var gcost = 8 + Math.round(gp.s * 0.2);
+        if (S.res.budget < gcost) return { ok: false, msg: 'الميزانية لا تكفي (' + gcost + ' مليار)' };
+        if (!spend(1)) return noOrders();
+        S.res.budget -= gcost;
+        var gpw = clamp(strength('EG') / (strength('EG') + gp.s * 2.2), 0.25, 0.9);
+        if (Math.random() < gpw) {
+          S.groups.splice(gi, 1);
+          S.unrest = clamp(S.unrest - 4, 0, 100);
+          S.fac.army = clamp(S.fac.army + 3, 0, 100);
+          note('نجحت عملية أمنية ضد ' + gp.n, 'good');
+          return { ok: true, msg: 'تم القضاء على ' + gp.n + ' — الاضطراب -4' };
+        }
+        S.unrest = clamp(S.unrest + 2, 0, 100);
+        S.fac.army = clamp(S.fac.army - 2, 0, 100);
+        note('فشلت عملية ضد ' + gp.n, 'bad');
+        return { ok: true, msg: 'فشلت العملية — الاضطراب +2' };
+      }
+      case 'blackmarket': {
+        if (S.black >= 2) return { ok: false, msg: 'السوق السوداء في أقصى حجمها' };
+        if (!S.sanction) return { ok: false, msg: 'لا توجد عقوبات لتجاوزها' };
+        if (!spend(1)) return noOrders();
+        S.black++;
+        S.unrest = clamp(S.unrest + 3, 0, 100);
+        S.fac.biz = clamp(S.fac.biz + 4, 0, 100);
+        note('وسّعت السوق السوداء — دخل أعلى واضطراب أكبر', 'mid');
+        return { ok: true, msg: 'السوق السوداء المستوى ' + S.black };
+      }
       case 'newgame':
         reset();
         return { ok: true, msg: 'لعبة جديدة' };
@@ -1328,6 +1367,44 @@ window.G = (function () {
       var mv = (S.unrest > 60 ? -1.6 : 0.4) + rnd(-1, 1);
       S.cab[kk].loy = clamp(S.cab[kk].loy + mv, 20, 98);
     });
+    S.manpower = clamp(S.manpower + 2, 0, 400);
+    /* batch 4: water, stockpile, factions, armed groups, black market */
+    var wD = (1.6 + S.min.infra * 0.5) - (1.5 + S.pop / 140 + S.res.industry * 0.008);
+    S.water = clamp(S.water + wD, 0, 100);
+    if (S.water < 30) { S.res.industry = clamp(S.res.industry - 2, 0, 100); g3.push('نقص المياه خفّض الصناعة 2'); }
+    if (S.res.food > 60) { S.stock.food = clamp(S.stock.food + (S.res.food - 60) * 0.08, 0, 100); }
+    else if (S.res.food < 40 && S.stock.food > 0) {
+      var tk = Math.min(S.stock.food, 4);
+      S.stock.food -= tk;
+      S.res.food = clamp(S.res.food + tk * 0.8, 0, 100);
+      g3.push('سحبت ' + tk.toFixed(1) + ' من المخزون الغذائي');
+    }
+    S.stock.food = clamp(S.stock.food * 0.97, 0, 100);
+    S.stock.fuel = clamp(S.stock.fuel * 0.97, 0, 100);
+    var fx = S.fac;
+    fx.youth = clamp(fx.youth + (S.unrest > 50 ? -1.5 : 0.5) + (S.min.edu - 1) * 0.4 + rnd(-1, 1), 0, 100);
+    fx.army = clamp(fx.army + (net > 0 ? 0.6 : -1.2) + (S.cab.def.lv - 1) * 0.5 + rnd(-1, 1), 0, 100);
+    fx.biz = clamp(fx.biz + (S.taxRate === 2 ? -1.6 : (S.taxRate === 0 ? 0.9 : 0)) + (S.min.trade - 1) * 0.5 + rnd(-1, 1), 0, 100);
+    fx.clergy = clamp(fx.clergy + (S.min.laws - 1) * 0.5 + (S.res.popularity > 60 ? 0.4 : -0.3) + rnd(-1, 1), 0, 100);
+    if (S.unrest > 60 && S.groups.length < 3 && Math.random() < 0.3) {
+      var gn = pick(['جماعة مسلحة في سيناء', 'خلايا مسلحة في الصعيد',
+        'ميليشيا على الحدود الغربية', 'جماعة مسلحة في الدلتا']);
+      S.groups.push({ n: gn, s: ri(20, 45) });
+      g3.push('ظهرت ' + gn + ' بسبب السخط');
+      note('ظهور ' + gn, 'bad');
+    }
+    if (S.groups.length) {
+      var gcost2 = 0;
+      S.groups.forEach(function (g) { gcost2 += g.s * 0.02; });
+      S.res.budget -= gcost2; g3b -= gcost2;
+      S.unrest = clamp(S.unrest + S.groups.length * 0.3, 0, 100);
+      g3.push('التنظيمات المسلحة كلفتك ' + gcost2.toFixed(1) + ' مليار');
+    }
+    if (S.sanction) {
+      var bm = S.sanction * 0.3 * (1 + S.black * 0.5);
+      S.res.budget += bm;
+      g3.push('السوق السوداء عوّضت ' + bm.toFixed(1) + ' مليار');
+    }
     var totalB2 = S.res.budget - before;
     lines[0].v = (totalB2 >= 0 ? '+' : '') + totalB2.toFixed(1) + ' مليار';
     lines[0].tone = totalB2 >= 0 ? 'up' : 'dn';
@@ -1420,13 +1497,116 @@ window.UI = (function () {
     { icon: 'shield', label: 'الجيش', key: 'army' }
   ];
 
-  function fmtB(n) { return n >= 1000 ? (n / 1000).toFixed(2) + 'T' : n.toFixed(1) + 'B'; }
-  function fmtK(n) { return n >= 1000 ? (n / 1000).toFixed(2) + 'M' : Math.round(n) + 'k'; }
-  function num(n) { return Math.round(n); }
+  function grp(v) { return String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function fmtB(n) { if (n >= 1000) return (n / 1000).toFixed(2) + 'T'; return (Math.abs(n) >= 100 ? grp(Math.round(n)) : n.toFixed(1)) + 'B'; }
+  function fmtK(n) { if (n >= 1000) return (n / 1000).toFixed(2) + 'M'; return grp(Math.round(n)) + 'k'; }
+  function num(n) { return grp(Math.round(n)); }
   function monthName(m) { return D.MONTHS[(m - 1) % 12]; }
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
 
   /* ------------------------------- بناء الشريط ------------------------------- */
+  function hashIso(iso) { var h = 0; for (var i = 0; i < iso.length; i++) h = (h * 53 + iso.charCodeAt(i)) % 360; return h; }
+
+  function portrait(iso, size) {
+    var hue = hashIso(iso);
+    var c1 = 'hsl(' + hue + ',32%,34%)', c2 = 'hsl(' + ((hue + 40) % 360) + ',38%,16%)';
+    var skin = ['#a9835f', '#8d6a4a', '#c39b74'][hue % 3];
+    var s = size || 44;
+    return '<svg class="portrait" width="' + s + '" height="' + s + '" viewBox="0 0 100 100">' +
+      '<defs><linearGradient id="pb' + hue + '" x1="0" y1="0" x2="0.4" y2="1">' +
+      '<stop offset="0" stop-color="' + c1 + '"/><stop offset="1" stop-color="' + c2 + '"/></linearGradient>' +
+      '<radialGradient id="ph' + hue + '" cx="0.4" cy="0.3" r="0.8"><stop offset="0" stop-color="' + skin + '"/>' +
+      '<stop offset="1" stop-color="#3a2a1e"/></radialGradient></defs>' +
+      '<rect width="100" height="100" fill="url(#pb' + hue + ')"/>' +
+      '<circle cx="50" cy="40" r="21" fill="url(#ph' + hue + ')"/>' +
+      '<path d="M18 100 q32 -34 64 0 z" fill="#2b2b2b"/>' +
+      '<path d="M44 100 q6 -26 12 0 z" fill="#d4af5a" opacity=".85"/>' +
+      '<circle cx="50" cy="50" r="47" fill="none" stroke="#d4af5a" stroke-width="3" opacity=".75"/></svg>';
+  }
+
+  function landmark(iso) {
+    var shapes = {
+      EG: '<path d="M6 34 L26 8 L46 34 Z M40 34 L56 16 L72 34 Z" fill="#5b4a2c"/><rect x="0" y="34" width="100" height="6" fill="#5b4a2c"/>',
+      SA: '<rect x="30" y="6" width="14" height="34" fill="#5b4a2c"/><rect x="26" y="18" width="22" height="6" fill="#5b4a2c"/><rect x="52" y="14" width="10" height="26" fill="#5b4a2c"/><rect x="0" y="34" width="100" height="6" fill="#5b4a2c"/>',
+      TR: '<circle cx="40" cy="24" r="12" fill="#5b4a2c"/><rect x="60" y="4" width="7" height="36" fill="#5b4a2c"/><path d="M60 10 L67 4 L67 12 Z" fill="#5b4a2c"/><rect x="0" y="34" width="100" height="6" fill="#5b4a2c"/>',
+      AE: '<path d="M40 40 L46 6 L52 40 Z" fill="#5b4a2c"/><rect x="60" y="16" width="12" height="24" fill="#5b4a2c"/><rect x="0" y="34" width="100" height="6" fill="#5b4a2c"/>',
+      IQ: '<path d="M20 40 q10 -30 22 -14 q10 12 22 -6 l6 20 z" fill="#5b4a2c"/><rect x="0" y="34" width="100" height="6" fill="#5b4a2c"/>'
+    };
+    var d = shapes[iso] || '<rect x="14" y="20" width="14" height="20" fill="#5b4a2c"/><rect x="34" y="12" width="12" height="28" fill="#5b4a2c"/><rect x="52" y="24" width="16" height="16" fill="#5b4a2c"/><rect x="74" y="16" width="10" height="24" fill="#5b4a2c"/><rect x="0" y="34" width="100" height="6" fill="#5b4a2c"/>';
+    return '<svg class="lmark" viewBox="0 0 100 40" preserveAspectRatio="none" width="100%" height="34" opacity=".22">' + d + '</svg>';
+  }
+
+  function evtIcon(tone) {
+    var c = tone === 'bad' ? '#b04a3a' : (tone === 'good' ? '#7a9a5a' : '#c8a24a');
+    if (tone === 'bad') return '<svg width="30" height="30" viewBox="0 0 30 30"><path d="M4 26 L11 12 L18 26 Z" fill="none" stroke="' + c + '" stroke-width="2"/><circle cx="22" cy="9" r="4" fill="none" stroke="' + c + '" stroke-width="2"/><path d="M22 4 v-2 M27 9 h2" stroke="' + c + '" stroke-width="2"/></svg>';
+    if (tone === 'good') return '<svg width="30" height="30" viewBox="0 0 30 30"><path d="M5 15 l7 8 l13 -16" fill="none" stroke="' + c + '" stroke-width="3"/></svg>';
+    return '<svg width="30" height="30" viewBox="0 0 30 30"><path d="M3 18 l8 -6 l6 4 l10 -8" fill="none" stroke="' + c + '" stroke-width="2"/><circle cx="11" cy="12" r="2.4" fill="' + c + '"/><circle cx="19" cy="16" r="2.4" fill="' + c + '"/></svg>';
+  }
+
+  function achList() {
+    var S = G.state();
+    var wars = Object.keys(S.d.war).length, allies = Object.keys(S.d.ally).length;
+    var list = [
+      ['أول شهر', 'أنهيت شهراً كاملاً', S.reports.length >= 1],
+      ['سنة حكم', 'عشرة أشهر في السلطة', S.turn >= 10],
+      ['جيش كبير', 'الجيش 600 ألف', S.res.army >= 600],
+      ['محبوب', 'الشعبية 80%', S.res.popularity >= 80],
+      ['بلا دين', 'سدّدت الدين', S.debt <= 0],
+      ['ردع نووي', 'أكملت البرنامج النووي', S.nuke.stage >= 3],
+      ['حليف', 'تحالف مع دولة', allies >= 1],
+      ['جاسوس', 'شبكة تجسس المستوى 3', S.spy.level >= 3],
+      ['ثروة', 'الميزانية 150 مليار', S.res.budget >= 150],
+      ['استقرار', 'الاضطراب أقل من 10', S.unrest < 10],
+      ['حرب', 'خضت حرباً', wars >= 1],
+      ['تعمير', 'مشروع قيد الإنشاء', (S.build || []).length >= 1]
+    ];
+    return list;
+  }
+
+  function bootScreen() {
+    var tips = ['الشعبية تتحرك بالغذاء والطاقة قبل أي شيء.',
+      'نقطة أمر واحدة في الشهر تستاهل أكثر من غيرها.',
+      'الإمداد ينقص كل شهر — اشترِ وقوداً قبل الحرب.',
+      'شبكة التجسس تكشف أرقام الخصوم.',
+      'الاضطراب فوق 70 يولّد تنظيمات مسلحة.'];
+    var ov = document.createElement('div');
+    ov.id = 'boot';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(circle at 50% 40%,#1d3350,#0b1420 70%);color:#ece0c6;font-family:inherit';
+    ov.innerHTML = '<div style="font-size:34px;font-weight:900;color:#d4af5a;letter-spacing:2px">دولة</div>' +
+      '<div style="width:280px;height:10px;border:2px solid #d4af5a;border-radius:6px;overflow:hidden;background:#0b1420">' +
+      '<i id="bootbar" style="display:block;height:100%;width:0;background:linear-gradient(90deg,#8a6c22,#d4af5a);transition:width 1s linear"></i></div>' +
+      '<div id="boottip" style="font-size:14px;opacity:.85;max-width:340px;text-align:center">' + tips[Math.floor(Math.random() * tips.length)] + '</div>';
+    document.body.appendChild(ov);
+    setTimeout(function () { var b = document.getElementById('bootbar'); if (b) b.style.width = '100%'; }, 60);
+    setTimeout(function () { startScreen(ov); }, 1150);
+  }
+
+  function startScreen(ov) {
+    var seen = false;
+    try { seen = localStorage.getItem('dawla.seen') === '1'; } catch (e) {}
+    var flags = ['EG', 'SA', 'AE', 'TR', 'DZ', 'MA', 'IQ', 'LY'];
+    ov.innerHTML = '<div style="font-size:30px;font-weight:900;color:#d4af5a;letter-spacing:2px">دولة</div>' +
+      '<div style="font-size:14px;opacity:.8">اختر دولتك</div>' +
+      '<div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;max-width:560px">' +
+      flags.map(function (iso) {
+        var on = iso === 'EG';
+        return '<button data-boot="' + iso + '" style="background:' + (on ? 'linear-gradient(180deg,#e7c877,#b8902f)' : '#1b2a3d') +
+          ';border:2px solid ' + (on ? '#f0dca0' : '#3a4a5d') + ';border-radius:12px;padding:10px;display:flex;flex-direction:column;align-items:center;gap:6px;color:' +
+          (on ? '#2b2118' : '#8d9aa8') + ';font-weight:700;font-family:inherit">' +
+          '<img src="' + G.flag(iso) + '" style="width:38px;height:38px;border-radius:50%;border:2px solid ' + (on ? '#8a6c22' : '#3a4a5d') + '">' +
+          '<span style="font-size:12px">' + G.nameOf(iso) + (on ? '' : ' — قريباً') + '</span></button>';
+      }).join('') + '</div>' +
+      '<button data-boot="go" style="margin-top:6px;background:linear-gradient(180deg,#e7c877,#b8902f);border:none;border-radius:10px;padding:10px 28px;font-weight:900;color:#2b2118;font-family:inherit;font-size:16px">ابدأ الحكم</button>';
+    ov.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-boot]') : null;
+      if (!b) return;
+      var v = b.getAttribute('data-boot');
+      if (v !== 'EG' && v !== 'go') { toast('قريباً — مصر هي الدولة المتاحة الآن'); return; }
+      ov.remove();
+      if (!seen) setTimeout(function () { showTour(0); }, 300);
+    });
+  }
+
   function chrome() {
     var h = '';
     h += '<header class="topbar"></header>';
@@ -1618,7 +1798,9 @@ window.UI = (function () {
       : G.stats(iso);
     var r = iso === 'EG' ? 100 : G.rel(iso);
     var nm = G.nameOf(iso);
-    var h = '<div class="ch"><img src="' + G.flag(iso) + '"><span class="nm">' + nm + '</span>' +
+    var h = '<div class="ch" style="position:relative;overflow:hidden">' + landmark(iso) +
+      '<img src="' + G.flag(iso) + '">' + portrait(iso, 34) +
+      '<span class="nm">' + nm + '</span>' +
       '<button class="cls" data-close="card">×</button></div>';
     var file = iso === 'EG' ? null : (S.intel && S.intel[iso]);
     var approx = iso !== 'EG' && !file && S.spy && S.spy.level >= 3;
@@ -1830,6 +2012,8 @@ window.UI = (function () {
       '<div class="box"><h4>الصناعة</h4><div class="big">' + num(S.res.industry) + '</div><div class="s">نمو ' + (0.5 + m.edu * 0.4 + m.science * 0.3).toFixed(1) + '/شهر</div></div>' +
       '<div class="box"><h4>الجيش</h4><div class="big">' + fmtK(S.res.army) + '</div><div class="s">قوة قتالية ' + Math.round(G.strength('EG')) + '</div></div>' +
       '<div class="box"><h4>الشعبية</h4><div class="big">' + num(S.res.popularity) + '%</div><div class="s">السكان ' + S.pop.toFixed(1) + 'M</div></div>' +
+      '<div class="box"><h4>المياه</h4><div class="big">' + num(S.water) + '</div><div class="s">نقصها يخفّض الصناعة</div></div>' +
+      '<div class="box"><h4>المخزون</h4><div class="big">' + num(S.stock.food) + '</div><div class="s">غذاء مخزن • وقود ' + num(S.stock.fuel) + ' • يتلف 3% شهرياً</div></div>' +
       '<div class="box"><h4>الاضطراب</h4><div class="big">' + Math.round(S.unrest) + '</div><div class="s">الوقود ' + Math.round(S.supply.fuel) + ' • الذخيرة ' + Math.round(S.supply.ammo) + '</div></div>' +
       '<div class="box"><h4>الدين العام</h4><div class="big">' + fmtB(S.debt) + '</div><div class="s">فوائد ' + (S.debt * 0.012).toFixed(1) + ' مليار شهرياً</div></div>' +
       '</div>';
@@ -1902,7 +2086,7 @@ window.UI = (function () {
     var body = '';
     if (!S.news.length) body = '<div class="hint">لا أخبار بعد.</div>';
     S.news.slice(0, 30).forEach(function (n) {
-      body += '<div class="row"><div class="m">' + monthName(n.m) + ' ' + n.y + '</div>' +
+      body += '<div class="row">' + evtIcon(n.tone) + '<div class="m">' + monthName(n.m) + ' ' + n.y + '</div>' +
         '<div class="nm" style="min-width:0;font-weight:700">' + n.t + '</div>' +
         '<div class="sp"><span class="tag ' + (n.tone === 'bad' ? 'bad' : (n.tone === 'good' ? '' : 'mid')) + '">' +
         (n.tone === 'bad' ? 'سلبي' : (n.tone === 'good' ? 'إيجابي' : 'محايد')) + '</span></div></div>';
@@ -1945,6 +2129,12 @@ window.UI = (function () {
       '<div style="margin-top:8px"><button class="b" data-panel="build">افتح الإنشاءات</button></div></div>' +
       '<div class="box"><h4>الواردات</h4><div class="s">عروض استيراد شهرية.</div>' +
       '<div style="margin-top:8px"><button class="b" data-panel="imports">افتح الواردات</button></div></div>' +
+      '<div class="box"><h4>المجتمع</h4><div class="s">فئات وتنظيمات مسلحة وسوق سوداء.</div>' +
+      '<div style="margin-top:8px"><button class="b" data-panel="society">افتح المجتمع</button></div></div>' +
+      '<div class="box"><h4>الإنجازات</h4><div class="s">أوسمة مقفولة ومفتوحة.</div>' +
+      '<div style="margin-top:8px"><button class="b" data-panel="ach">افتح الإنجازات</button></div></div>' +
+      '<div class="box"><h4>الجريدة</h4><div class="s">عدد شهري بعناوين وأعمدة.</div>' +
+      '<div style="margin-top:8px"><button class="b" data-panel="paper">افتح الجريدة</button></div></div>' +
       '<div class="box"><h4>عن اللعبة</h4><div class="s">دولة — نسخة أولى قابلة للعب. تعمل بدون إنترنت.</div></div>' +
       '</div>';
     sheet('القائمة', '', body);
@@ -2074,6 +2264,66 @@ window.UI = (function () {
     sheet('الواردات', 'عروض هذا الشهر', body);
   };
 
+  PANELS.society = function () {
+    var S = G.state();
+    var F = [['youth', 'الشباب'], ['army', 'الجيش'],
+      ['biz', 'التجار'], ['clergy', 'رجال الدين']];
+    var body = '<div class="hint">كل فئة لها مزاجها المستقل. السخط العالي يولّد تنظيمات مسلحة.</div><div class="grid2">';
+    F.forEach(function (f) {
+      var v = Math.round(S.fac[f[0]]);
+      body += '<div class="box"><h4>' + f[1] + '</h4><div class="big">' + v + '%</div>' +
+        '<div class="bar"><i class="' + (v < 40 ? 'bad' : '') + '" style="width:' + v + '%"></i></div></div>';
+    });
+    body += '</div>';
+    body += '<div class="box"><h4>التنظيمات المسلحة</h4>';
+    if (!S.groups.length) body += '<div class="s">لا يوجد تنظيم نشط الآن.</div>';
+    S.groups.forEach(function (g, i) {
+      body += '<div class="row"><div><div class="nm">' + g.n + '</div><div class="m">القوة ' + g.s + ' • تكلفة شهرية ' + (g.s * 0.02).toFixed(1) + ' مليار</div></div>' +
+        '<div class="sp"><button class="b" data-a="suppress" data-iso="' + i + '">عملية (8B+)</button></div></div>';
+    });
+    body += '</div>';
+    body += '<div class="box"><h4>السوق السوداء</h4>' +
+      '<div class="s">المستوى ' + S.black + ' من 2 • ' +
+      (S.sanction ? 'تعوّض ' + (S.sanction * 0.3 * (1 + S.black * 0.5)).toFixed(1) + ' مليار شهرياً' : 'لا تعمل بدون عقوبات') + '</div>' +
+      '<div style="margin-top:8px"><button class="b ' + (S.black >= 2 ? 'ghost' : '') + '" data-a="blackmarket">وسّع السوق</button></div></div>';
+    sheet('المجتمع', 'فئات وتنظيمات وسوق سوداء', body);
+  };
+
+  PANELS.ach = function () {
+    var list = achList();
+    var got = list.filter(function (a) { return a[2]; }).length;
+    var body = '<div class="hint">' + got + ' من ' + list.length + ' أوسمة مفتوحة.</div><div class="grid2">';
+    list.forEach(function (a) {
+      var on = a[2];
+      body += '<div class="box" style="display:flex;gap:10px;align-items:center">' +
+        '<svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="16" r="11" fill="' + (on ? '#d4af5a' : '#5a5648') + '" stroke="' + (on ? '#8a6c22' : '#3d3a30') + '" stroke-width="2"/>' +
+        '<path d="M14 26 l-4 10 l10 -5 l10 5 l-4 -10" fill="' + (on ? '#c19a3e' : '#4a473c') + '"/></svg>' +
+        '<div><div class="nm">' + a[0] + '</div><div class="m">' + a[1] + '</div></div></div>';
+    });
+    body += '</div>';
+    sheet('الإنجازات', 'أوسمة الحكم', body);
+  };
+
+  PANELS.paper = function () {
+    var S = G.state();
+    var r = S.last;
+    if (!r) { sheet('الجريدة', '', '<div class="hint">لا تقرير بعد — أنهِ الشهر أولاً.</div>'); return; }
+    var body = '<div style="background:#f4ecd8;color:#2b2118;border:1px solid #c9b98f;padding:14px;border-radius:6px">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px double #2b2118;padding-bottom:6px">' +
+      '<span style="font-weight:900;font-size:26px;letter-spacing:1px">جريدة الدولة</span>' +
+      '<span style="font-size:13px">' + monthName(r.m) + ' ' + r.y + ' • العدد ' + (S.turn + 1) + '</span></div>' +
+      '<div style="font-weight:900;font-size:22px;margin:10px 0 6px">' + r.event.h + '</div>' +
+      '<div style="font-size:14px;line-height:1.6;column-count:2;column-gap:18px">' +
+      r.event.d + ' ' +
+      (r.lines || []).map(function (l) { return l.t + ': ' + l.v + '. '; }).join('') +
+      ((r.g3 && r.g3.length) ? ' ' + r.g3.join('. ') + '.' : '') +
+      '</div>' +
+      '<div style="border-top:1px solid #c9b98f;margin-top:10px;padding-top:6px;font-size:12px;display:flex;justify-content:space-between">' +
+      '<span>الخزينة ' + fmtB(r.budgetAfter) + '</span><span>الشعبية ' + Math.round(S.res.popularity) + '%</span>' +
+      '<span>الاضطراب ' + Math.round(S.unrest) + '</span></div></div>';
+    sheet('الجريدة', 'عدد هذا الشهر', body);
+  };
+
   function openPanel(id) {
     if (id === 'pause') { togglePause(true); return; }
     if (id === 'play') { if (pauseEl.style.display === 'block') togglePause(false); else toast('اختر دولة من الخريطة، أو أنهِ الشهر'); return; }
@@ -2098,7 +2348,8 @@ window.UI = (function () {
     var h = '<div class="hd"><span class="t">تقرير ' + monthName(rep.m) + ' ' + rep.y + '</span>' +
       '<span class="sub">شهر انتهى</span><span class="ord">' + ico('star') + ' ' + G.state().orders + '/3 نقاط جديدة</span>' +
       '<button class="cls" data-close="sheet">×</button></div><div class="bd">';
-    h += '<div class="evt"><div class="h">' + rep.event.h + '</div><div class="d">' + rep.event.d + '</div></div>';
+    h += '<div class="evt" style="display:flex;gap:10px;align-items:flex-start">' + evtIcon(rep.event.tone) +
+      '<div><div class="h">' + rep.event.h + '</div><div class="d">' + rep.event.d + '</div></div></div>';
     h += '<div class="grid3">';
     rep.lines.forEach(function (l) {
       h += '<div class="box"><h4>' + l.t + '</h4><div class="big ' + l.tone + '">' + l.v + '</div>' +
@@ -2211,6 +2462,7 @@ window.UI = (function () {
     mapwrap = document.getElementById('mapwrap');
 
     if (!G.load()) G.newGame();
+    if (!/shot=|heat=1|mo=1/.test(location.hash || '')) bootScreen();
     chrome();
     buildMap();
     bindMap();
@@ -2250,7 +2502,7 @@ window.UI = (function () {
     // أدوات التقاط الصور (تطوير فقط): #shot=card-SA / #shot=panel-trade
     var seen = false;
     try { seen = localStorage.getItem('dawla.seen') === '1'; } catch (e) {}
-    if (!seen && (location.hash || '').indexOf('shot') < 0) setTimeout(function () { showTour(0); }, 700);
+    if (!seen && !document.getElementById('boot') && (location.hash || '').indexOf('shot') < 0) setTimeout(function () { showTour(0); }, 700);
 
     var m = /shot=([a-z]+)-?([A-Z]{2}|[a-z]+)?/.exec(location.hash || '');
     if (/heat=1/.test(location.hash || '')) { var Sh = G.state(); Sh.heat = true; refresh(); }
