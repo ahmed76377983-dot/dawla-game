@@ -464,7 +464,11 @@ window.UI = (function () {
         if (mz.k > 1) { mz.x += dx; mz.y += dy; clampMap(); applyMap(); }
       }
     });
-    function up(e) { delete ptrs[e.pointerId]; if (Object.keys(ptrs).length < 2) pinch = null; }
+    function up(e) {
+      delete ptrs[e.pointerId];
+      if (Object.keys(ptrs).length < 2) pinch = null;
+      if (!Object.keys(ptrs).length && dragMoved) { dragMoved = false; scaleLabels(mz.k); }
+    }
     mapwrap.addEventListener('pointerup', up);
     mapwrap.addEventListener('pointercancel', up);
     mapwrap.addEventListener('pointerleave', up);
@@ -512,6 +516,7 @@ window.UI = (function () {
     svgEl.__medF = undefined;
     scaleLabels(mz.k);
     frameHome(Math.max(620, Math.round(1920 * window.innerHeight / window.innerWidth)));
+    if (window.requestAnimationFrame) requestAnimationFrame(function () { scaleLabels(mz.k); });
   }
   function buildMap() {
     renderMapSvg();
@@ -1247,6 +1252,7 @@ window.UI = (function () {
       clampMap();
       svgEl.__defK = mz.k;
       applyMap();
+      if (window.requestAnimationFrame) requestAnimationFrame(function () { scaleLabels(mz.k); });
       return;
     }
     mz.k = 1; mz.x = 0; mz.y = 0;
