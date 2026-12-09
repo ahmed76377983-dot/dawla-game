@@ -315,6 +315,29 @@ window.UI = (function () {
   function applyMap() {
     if (!mapwrap) return;
     mapwrap.style.transform = 'translate(' + mz.x.toFixed(1) + 'px,' + mz.y.toFixed(1) + 'px) scale(' + mz.k.toFixed(3) + ')';
+    if (mapwrap.__k !== mz.k) { mapwrap.__k = mz.k; scaleLabels(mz.k); }
+  }
+
+  /* حجم اسم الدولة ثابت على الشاشة: يُحسب مرة من مساحة الدولة، ولا يتغير مع تكبير الكاميرا */
+  function scaleLabels(k) {
+    if (!svgEl) return;
+    var s = window.innerWidth / 1920;
+    var tx = svgEl.querySelectorAll('text.lh, text.lt');
+    if (svgEl.__medF === undefined) {
+      var arr = [], i;
+      for (i = 0; i < tx.length; i++) arr.push(parseFloat(tx[i].getAttribute('font-size')) || 0);
+      arr.sort(function (a, b) { return a - b; });
+      svgEl.__medF = arr.length ? arr[Math.floor(arr.length / 2)] : 0;
+    }
+    var fac = (svgEl.__medF * s >= 8) ? 1 : (svgEl.__medF * s > 0 ? 12 / (svgEl.__medF * s) : 1);
+    fac = Math.max(1, Math.min(3, fac));
+    for (var j = 0; j < tx.length; j++) {
+      var el = tx[j];
+      if (el.__f === undefined) el.__f = parseFloat(el.getAttribute('font-size')) || 0;
+      var px = el.__f * s * fac;
+      if (fac > 1) px = Math.min(24, px);
+      el.setAttribute('font-size', (px / (k * s)).toFixed(2));
+    }
   }
   function clampMap() {
     mz.k = Math.min(3.6, Math.max(1, mz.k));
@@ -404,6 +427,8 @@ window.UI = (function () {
     svg = svg.replace(/class="c" data-iso="([A-Z]{2})"/g, function (m, i) { return D.PLAY.indexOf(i) >= 0 ? 'class="c pl" data-iso="' + i + '"' : m; });
     svg = svg.replace('class="c pl" data-iso="' + me + '"', 'class="c me" data-iso="' + me + '"');
     svgEl.innerHTML = svg;
+    svgEl.__medF = undefined;
+    scaleLabels(mz.k);
     frameHome(Math.max(620, Math.round(1920 * window.innerHeight / window.innerWidth)));
   }
   function buildMap() {
@@ -1142,6 +1167,7 @@ window.UI = (function () {
     }
     mz.k = 1; mz.x = 0; mz.y = 0;
     applyMap();
+    scaleLabels(1);
     var T = Math.round(bandMid - midY);
     mapwrap.style.top = Math.max(bandBot - 1080, Math.min(bandTop, T)) + 'px';
   }
