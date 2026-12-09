@@ -807,6 +807,16 @@ window.UI = (function () {
       '<div style="display:flex;gap:6px;margin-top:8px">' +
       '<button class="b" data-a="borrow">اقترض 25B</button>' +
       '<button class="b ghost" data-a="repay">سدّد 15B</button></div></div>';
+    var sh = S.shares || { def: 25, edu: 25, hea: 25, inf: 25 };
+    S.shares = sh;
+    body += '<div class="box" style="margin-top:10px"><h4>' + ico('coin') + ' توزيع الميزانية</h4>' +
+      '<div class="s">نصيب كل وزارة من الدخل الشهري. المجموع <b id="shsum">' + (sh.def + sh.edu + sh.hea + sh.inf) + '%</b></div>' +
+      [['def', 'الدفاع'], ['edu', 'التعليم'], ['hea', 'الصحة'], ['inf', 'البنية']].map(function (p) {
+        return '<div style="display:flex;align-items:center;gap:8px;margin-top:7px">' +
+          '<span style="width:58px;font-size:12px">' + p[1] + '</span>' +
+          '<input type="range" min="0" max="60" step="5" value="' + sh[p[0]] + '" data-share="' + p[0] + '" style="flex:1">' +
+          '<b id="shv-' + p[0] + '" style="width:36px;font-size:12px">' + sh[p[0]] + '%</b></div>';
+      }).join('') + '</div>';
     body += '</div><div class="grid2" style="margin-top:10px">';
     D.MIN.forEach(function (m) {
       var lv = S.min[m.id];
@@ -821,6 +831,17 @@ window.UI = (function () {
     });
     body += '</div>';
     sheet('الوزارات', 'استثمار طويل المدى', body);
+    var rgs = document.querySelectorAll('#sheet input[data-share]');
+    for (var ri = 0; ri < rgs.length; ri++) {
+      rgs[ri].addEventListener('input', function () {
+        var k = this.getAttribute('data-share');
+        S.shares[k] = +this.value;
+        var vl = document.getElementById('shv-' + k); if (vl) vl.textContent = this.value + '%';
+        var sum = S.shares.def + S.shares.edu + S.shares.hea + S.shares.inf;
+        var se = document.getElementById('shsum'); if (se) se.textContent = sum + '%';
+        if (G.save) G.save();
+      });
+    }
   };
 
   PANELS.reports = function () {
