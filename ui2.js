@@ -227,6 +227,7 @@ window.UI = (function () {
       '<div class="chip">' + ico('shield') + '<b id="v-army">0</b><em id="d-army"></em></div>' +
       '</div>';
     h += '<div class="strip" id="strip"></div>';
+    h += '<div id="mini"><svg id="minisvg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice"></svg></div>';
     h += '<button class="btn gift" data-panel="aid">' + ico('gift') + '</button>';
     h += '<button class="btn newsbtn" data-panel="news">' + ico('news') + '</button>';
     BOTTOMS.forEach(function (b) {
@@ -325,10 +326,45 @@ window.UI = (function () {
   /* ------------------------------- تحريك وتكبير الخريطة ------------------------------- */
   var mz = { x: 0, y: 0, k: 1 }, ptrs = {}, pinch = null, dragMoved = false;
 
+  function buildMinimap() {
+    var ms = document.getElementById('minisvg');
+    if (!ms || ms.__built || !svgEl) return;
+    ms.__built = 1;
+    var NS = 'http://www.w3.org/2000/svg';
+    var use = document.createElementNS(NS, 'use');
+    use.setAttribute('href', '#maplayer');
+    use.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', '#maplayer');
+    ms.appendChild(use);
+    var rc = document.createElementNS(NS, 'rect');
+    rc.setAttribute('id', 'minivp');
+    rc.setAttribute('fill', 'none');
+    rc.setAttribute('stroke', '#e8c15a');
+    rc.setAttribute('stroke-width', '9');
+    rc.setAttribute('rx', '10');
+    ms.appendChild(rc);
+    updateMinimap();
+  }
+
+  function updateMinimap() {
+    var ms = document.getElementById('minisvg'), rc = document.getElementById('minivp');
+    if (!ms || !rc || !svgEl) return;
+    var m = svgEl.getScreenCTM();
+    if (!m) return;
+    var inv = m.inverse();
+    var p1 = new DOMPoint(0, 0).matrixTransform(inv);
+    var p2 = new DOMPoint(window.innerWidth, window.innerHeight).matrixTransform(inv);
+    var w = Math.max(30, Math.min(1920, p2.x - p1.x)), hh = Math.max(30, Math.min(1080, p2.y - p1.y));
+    rc.setAttribute('x', p1.x.toFixed(1));
+    rc.setAttribute('y', p1.y.toFixed(1));
+    rc.setAttribute('width', w.toFixed(1));
+    rc.setAttribute('height', hh.toFixed(1));
+  }
+
   function applyMap() {
     if (!mapwrap) return;
     mapwrap.style.transform = 'translate(' + mz.x.toFixed(1) + 'px,' + mz.y.toFixed(1) + 'px) scale(' + mz.k.toFixed(3) + ')';
     if (mapwrap.__k !== mz.k) { mapwrap.__k = mz.k; scaleLabels(mz.k); }
+    updateMinimap();
   }
 
 
@@ -1303,9 +1339,11 @@ window.UI = (function () {
     mapwrap = document.getElementById('mapwrap');
 
     if (!G.load()) G.newGame();
+    try { var _st = G.state(); if (_st && !_st.heatInit) { _st.heat = true; _st.heatInit = 1; } } catch (e) {}
     var vk0 = viewFor(G.state().me);
     if (vk0 !== 'eu' && !VW[vk0]) { loadView(vk0, init); return; }
     applyBasemap();
+    buildMinimap();
     var skipBoot = false;
     try { skipBoot = sessionStorage.getItem('dawla.skipboot') === '1'; sessionStorage.removeItem('dawla.skipboot'); } catch (e) {}
     if (skipBoot) {
