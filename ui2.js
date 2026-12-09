@@ -817,6 +817,11 @@ window.UI = (function () {
           '<input type="range" min="0" max="60" step="5" value="' + sh[p[0]] + '" data-share="' + p[0] + '" style="flex:1">' +
           '<b id="shv-' + p[0] + '" style="width:36px;font-size:12px">' + sh[p[0]] + '%</b></div>';
       }).join('') + '</div>';
+    body += '<div class="box" style="margin-top:10px"><h4>' + ico('scale') + ' السوق السوداء والفساد</h4>' +
+      '<div class="s">الفساد ' + Math.round(S.corrupt == null ? 22 : S.corrupt) + '% يسحب من الدخل، والسوق السوداء ' + Math.round(S.black == null ? 18 : S.black) + '% تضيف دخلاً وتزيد السخط.</div>' +
+      '<div style="display:flex;gap:6px;margin-top:8px">' +
+      '<button class="b" data-a="anticorrupt">حملة ضد الفساد (10B)</button>' +
+      '<button class="b ghost" data-a="regulate">تقنين السوق السوداء</button></div></div>';
     body += '</div><div class="grid2" style="margin-top:10px">';
     D.MIN.forEach(function (m) {
       var lv = S.min[m.id];
