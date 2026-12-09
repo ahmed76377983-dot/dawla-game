@@ -395,14 +395,14 @@ window.UI = (function () {
     var ns = document.querySelectorAll(sel), i;
     for (i = 0; i < ns.length; i++) {
       var r = ns[i].getBoundingClientRect();
-      if (r.width > 4 && r.height > 4) out.push({ l: r.left - 3, t: r.top - 3, r: r.right + 3, b: r.bottom + 3 });
+      if (r.width > 4 && r.height > 4) out.push({ l: r.left - 6, t: r.top - 6, r: r.right + 6, b: r.bottom + 6 });
     }
     return out;
   }
   function clearOfHUD(el, hud) {
     var b = el.getBoundingClientRect();
     if (b.width <= 0 || b.height <= 0) return true;
-    if (b.left < 2 || b.top < 2 || b.right > window.innerWidth - 2 || b.bottom > window.innerHeight - 2) return false;
+    if (b.left < 4 || b.top < 4 || b.right > window.innerWidth - 4 || b.bottom > window.innerHeight - 4) return false;
     for (var i = 0; i < hud.length; i++) {
       var h = hud[i];
       if (b.left < h.r && b.right > h.l && b.top < h.b && b.bottom > h.t) return false;
