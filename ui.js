@@ -404,6 +404,7 @@ window.UI = (function () {
     svg = svg.replace(/class="c" data-iso="([A-Z]{2})"/g, function (m, i) { return D.PLAY.indexOf(i) >= 0 ? 'class="c pl" data-iso="' + i + '"' : m; });
     svg = svg.replace('class="c pl" data-iso="' + me + '"', 'class="c me" data-iso="' + me + '"');
     svgEl.innerHTML = svg;
+    frameHome(Math.max(620, Math.round(1920 * window.innerHeight / window.innerWidth)));
   }
   function buildMap() {
     renderMapSvg();
@@ -1230,7 +1231,7 @@ window.UI = (function () {
     if (!seen && !document.getElementById('boot') && (location.hash || '').indexOf('shot') < 0) setTimeout(function () { showTour(0); }, 700);
 
     var mm = /me=([A-Z]{2})/.exec(location.hash || '');
-    if (mm && G.state().me !== mm[1]) { G.reset(mm[1]); renderMapSvg(); frameHome(Math.max(620, Math.round(1920 * window.innerHeight / window.innerWidth))); refresh(); chrome(); refresh(); }
+    if (mm && G.state().me !== mm[1]) { G.reset(mm[1]); renderMapSvg(); refresh(); chrome(); refresh(); }
     var m = /shot=([a-z]+)-?([A-Z]{2}|[a-z]+)?/.exec(location.hash || '');
     if (/heat=1/.test(location.hash || '')) { var Sh = G.state(); Sh.heat = true; refresh(); }
     if (m) {
