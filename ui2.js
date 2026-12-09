@@ -504,6 +504,43 @@ window.UI = (function () {
     var img = vk === 'eu' ? (window.EUMAP || '') : (VW[vk] && VW[vk].img) || '';
     bm.style.backgroundImage = img ? "url('" + img + "')" : 'none';
   }
+  /* اسماء البحار والخلجان على الماء */
+  var SEA_ADD = [["خليج المكسيك", 398, 505, 11, 0], ["بحر الصين الجنوبي", 1500, 570, 10, -20],
+    ["بحر اليابان", 1618, 448, 10, 0], ["البحر الأحمر", 1100, 530, 11, -62],
+    ["الخليج العربي", 1158, 482, 10, -36], ["بحر العرب", 1250, 565, 12, 0],
+    ["البحر الأسود", 1085, 388, 10, 0], ["خليج عدن", 1160, 580, 9, -12]];
+  function addSeas() {
+    if (!svgEl) return;
+    var i;
+    for (i = 0; i < SEA_ADD.length; i++) {
+      var s = SEA_ADD[i];
+      var t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      t.setAttribute('class', 'oc');
+      t.setAttribute('x', s[1]); t.setAttribute('y', s[2]);
+      t.setAttribute('font-size', s[3]);
+      if (s[4]) t.setAttribute('transform', 'rotate(' + s[4] + ' ' + s[1] + ' ' + s[2] + ')');
+      t.textContent = s[0];
+      svgEl.appendChild(t);
+    }
+    var ocs = svgEl.querySelectorAll('text.oc');
+    for (i = 0; i < ocs.length; i++) {
+      var f = parseFloat(ocs[i].getAttribute('font-size')) || 10;
+      ocs[i].setAttribute('font-size', Math.max(18, Math.round(f * 1.7)));
+    }
+  }
+  /* ازاحة اسماء الدول الكبيرة حتى لا تقع تحت الشريط العلوي */
+  var LBL_NUDGE = { RU: [97, -10], GL: [0, 22], CA: [0, 10] };
+  function nudgeLabels() {
+    Object.keys(LBL_NUDGE).forEach(function (iso) {
+      var ts = svgEl.querySelectorAll('text[data-iso="' + iso + '"]'), i;
+      for (i = 0; i < ts.length; i++) {
+        var x = parseFloat(ts[i].getAttribute('x')), y = parseFloat(ts[i].getAttribute('y'));
+        if (!isNaN(x)) ts[i].setAttribute('x', (x + LBL_NUDGE[iso][0]).toFixed(1));
+        if (!isNaN(y)) ts[i].setAttribute('y', (y + LBL_NUDGE[iso][1]).toFixed(1));
+      }
+    });
+  }
+
   function renderMapSvg() {
     var me = G.state().me, vk = viewFor(me), svg = MD.svg;
     if (vk !== 'eu' && !VW[vk]) { loadView(vk, renderMapSvg); return; }
@@ -514,6 +551,8 @@ window.UI = (function () {
     svg = svg.replace('class="c pl" data-iso="' + me + '"', 'class="c me" data-iso="' + me + '"');
     svgEl.innerHTML = svg;
     svgEl.__medF = undefined;
+    addSeas();
+    nudgeLabels();
     scaleLabels(mz.k);
     frameHome(Math.max(620, Math.round(1920 * window.innerHeight / window.innerWidth)));
     if (window.requestAnimationFrame) requestAnimationFrame(function () { scaleLabels(mz.k); });
