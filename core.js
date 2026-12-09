@@ -272,7 +272,7 @@ window.G = (function () {
       sanction: 0,
       unrest: 12,
       cab: { fin: { lv: 1, tr: 0, loy: 70 }, def: { lv: 1, tr: 1, loy: 68 }, int: { lv: 1, tr: 2, loy: 72 }, frn: { lv: 1, tr: 3, loy: 66 } },
-      build: [], offers: [], heat: false,
+      build: [], offers: [], heat: false, shares: { def: 25, edu: 25, hea: 25, inf: 25 },
       water: 58, stock: { food: 45, fuel: 40 },
       fac: { youth: 55, army: 62, biz: 50, clergy: 48 },
       groups: [], black: 0,
@@ -758,6 +758,8 @@ window.G = (function () {
     var wars = Object.keys(S.d.war).length;
     income -= emb * 1.6;
     expense += wars * 2.2;
+    var sh = S.shares || { def: 25, edu: 25, hea: 25, inf: 25 };
+    income += (sh.inf - 25) * 0.035;
     var interest = S.debt * (S.loanRate || 0.012);
     expense += interest;
     income += S.cab.fin.lv * 0.35 * (S.cab.fin.loy / 100);
@@ -779,6 +781,9 @@ window.G = (function () {
       (net > 1 ? 0.5 : (net < 0 ? -0.9 : 0)) + m.laws * 0.7 - m.taxes * 0.7 - wars * 1.2 +
       (S.taxRate === 2 ? -1.3 : (S.taxRate === 0 ? 0.8 : 0)) - S.unrest * 0.02 + rnd(-1.2, 1.2);
 
+    aD += (sh.def - 25) * 0.025;
+    iD += (sh.edu - 25) * 0.025;
+    pD += (sh.hea - 25) * 0.035;
     S.res.food = clamp(S.res.food + fD, 0, 100);
     S.res.energy = clamp(S.res.energy + eD, 0, 100);
     S.res.industry = clamp(S.res.industry + iD, 0, 100);
