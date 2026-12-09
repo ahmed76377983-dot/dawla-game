@@ -1141,7 +1141,7 @@ window.UI = (function () {
       while (n && guard++ < 4) {
         if (n.tagName === 'text' && /\blh\b/.test(n.getAttribute('class') || '')) {
           bot = parseFloat(n.getAttribute('y')) || bot;
-          fs = parseFloat(n.getAttribute('font-size')) || 0;
+          fs = (n.__f !== undefined ? n.__f : (parseFloat(n.getAttribute('font-size')) || 0));
           break;
         }
         if (n.tagName === 'image') break;
@@ -1159,7 +1159,7 @@ window.UI = (function () {
     if (k > 1.05) {
       mapwrap.style.top = bandTop + 'px';
       mz.k = k;
-      mz.x = 960 - (ax || 960) * k;
+      mz.x = 1152 - (ax || 960) * k;
       mz.y = bandMid - bandTop - midY * k;
       clampMap();
       applyMap();
