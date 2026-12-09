@@ -318,6 +318,43 @@ window.UI = (function () {
     if (mapwrap.__k !== mz.k) { mapwrap.__k = mz.k; scaleLabels(mz.k); }
   }
 
+
+  /* اظهار الاسماء تدريجيا: البلد والجار والكبار اولا، والبقية مع التكبير */
+  var dctx = null;
+  function declutter(k) {
+    if (!svgEl) return;
+    var me = G.state().me, i, j;
+    var ts = svgEl.querySelectorAll('text.lh');
+    var list = [];
+    for (i = 0; i < ts.length; i++) {
+      var t = ts[i];
+      var f = t.__f !== undefined ? t.__f : (parseFloat(t.getAttribute('font-size')) || 12);
+      var x = parseFloat(t.getAttribute('x')), y = parseFloat(t.getAttribute('y'));
+      if (isNaN(x) || isNaN(y)) continue;
+      var txt = t.textContent || '';
+      list.push({
+        t: t, f: f, iso: t.getAttribute('data-iso') || '', x: x, y: y,
+        w: f * 0.56 * txt.length, h: f * 1.12
+      });
+    }
+    list.sort(function (a, b) {
+      if (a.iso === me) return -1;
+      if (b.iso === me) return 1;
+      return b.f - a.f;
+    });
+    var placed = [];
+    for (i = 0; i < list.length; i++) {
+      var L = list[i], ok = L.f * k >= 8.5;
+      for (j = 0; j < placed.length && ok; j++) {
+        var P = placed[j];
+        if (Math.abs(L.x - P.x) < (L.w + P.w) / 2 + 1.5 &&
+            Math.abs(L.y - P.y) < (L.h + P.h) / 2 + 1.2) ok = false;
+      }
+      L.t.style.display = ok ? '' : 'none';
+      if (ok) placed.push(L);
+    }
+  }
+
   /* حجم اسم الدولة ثابت على الشاشة: يُحسب مرة من مساحة الدولة، ولا يتغير مع تكبير الكاميرا */
   function scaleLabels(k) {
     if (!svgEl) return;
@@ -329,6 +366,7 @@ window.UI = (function () {
       arr.sort(function (a, b) { return a - b; });
       svgEl.__medF = arr.length ? arr[Math.floor(arr.length / 2)] : 0;
     }
+    declutter(k);
     var fac = (svgEl.__medF * s >= 8) ? 1 : (svgEl.__medF * s > 0 ? 12 / (svgEl.__medF * s) : 1);
     fac = Math.max(1, Math.min(3, fac));
     for (var j = 0; j < tx.length; j++) {
@@ -408,7 +446,7 @@ window.UI = (function () {
     sc.onerror = function () { VW[vk] = { svg: MD.svg, img: '' }; cb(); };
     document.head.appendChild(sc);
   }
-  function viewFor(iso) { return (D.VIEW && D.VIEW[iso]) || 'eu'; }
+  function viewFor(iso) { return 'eu'; }
   function flagFix(svg) {
     return svg.replace(/assets\/flags\/([a-z]{2})\.png/g, function (m, i) { return G.flag(i) || m; });
   }
@@ -1132,21 +1170,18 @@ window.UI = (function () {
     }
     var bandTop = 116, bandBot = sh, bandMid = (bandTop + bandBot) / 2;
     var me = G.state().me, ax = null, top = null, bot = null, fs = 0;
+    var lb = svgEl.querySelector('text.lh[data-iso="' + me + '"]');
     var fl = svgEl.querySelector('image.fl[data-iso="' + me + '"]');
     if (fl) {
       ax = parseFloat(fl.getAttribute('x')) + parseFloat(fl.getAttribute('width')) / 2;
       top = parseFloat(fl.getAttribute('y'));
       bot = top + parseFloat(fl.getAttribute('height'));
-      var n = fl.nextElementSibling, guard = 0;
-      while (n && guard++ < 4) {
-        if (n.tagName === 'text' && /\blh\b/.test(n.getAttribute('class') || '')) {
-          bot = parseFloat(n.getAttribute('y')) || bot;
-          fs = (n.__f !== undefined ? n.__f : (parseFloat(n.getAttribute('font-size')) || 0));
-          break;
-        }
-        if (n.tagName === 'image') break;
-        n = n.nextElementSibling;
-      }
+    }
+    if (lb) {
+      ax = parseFloat(lb.getAttribute('x')) || ax;
+      fs = (lb.__f !== undefined ? lb.__f : (parseFloat(lb.getAttribute('font-size')) || 0));
+      if (top === null) { top = parseFloat(lb.getAttribute('y')); bot = top; }
+      else { bot = Math.max(bot, parseFloat(lb.getAttribute('y')) || bot); }
     }
     if (top === null || isNaN(top)) {
       var p = svgEl.querySelector('path.c[data-iso="' + me + '"]');
