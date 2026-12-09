@@ -424,7 +424,7 @@ body.showlbl .btn .lbl{display:block}
 
 
 /* ===== batch one: شريط اخبار متحرك، ازرار ذهبية، اوراق قديمة ===== */
-.strip{display:block;overflow:hidden;width:430px;max-width:62vw}
+.strip{display:block;overflow:hidden;width:800px;max-width:88vw}
 .strip-track{display:flex;gap:0;align-items:center;white-space:nowrap;width:max-content;
   direction:ltr;
   animation:stripMove 26s linear infinite;will-change:transform}
