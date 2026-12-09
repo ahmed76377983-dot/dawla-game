@@ -1093,6 +1093,58 @@ window.UI = (function () {
     ov.style.overflow = 'hidden';
   }
 
+  /* توسيط دولة اللاعب (واسمها) داخل الشريط المرئي على الشاشات الأفقية */
+  function frameHome(sh) {
+    if (!mapwrap) return;
+    mapwrap.style.height = '1080px';
+    mapwrap.style.bottom = 'auto';
+    if (sh >= 1070) {
+      mapwrap.style.top = '0px';
+      mapwrap.style.height = '';
+      mapwrap.style.bottom = '0px';
+      return;
+    }
+    var bandTop = 116, bandBot = sh, bandMid = (bandTop + bandBot) / 2;
+    var me = G.state().me, ax = null, top = null, bot = null, fs = 0;
+    var fl = svgEl.querySelector('image.fl[data-iso="' + me + '"]');
+    if (fl) {
+      ax = parseFloat(fl.getAttribute('x')) + parseFloat(fl.getAttribute('width')) / 2;
+      top = parseFloat(fl.getAttribute('y'));
+      bot = top + parseFloat(fl.getAttribute('height'));
+      var n = fl.nextElementSibling, guard = 0;
+      while (n && guard++ < 4) {
+        if (n.tagName === 'text' && /\blh\b/.test(n.getAttribute('class') || '')) {
+          bot = parseFloat(n.getAttribute('y')) || bot;
+          fs = parseFloat(n.getAttribute('font-size')) || 0;
+          break;
+        }
+        if (n.tagName === 'image') break;
+        n = n.nextElementSibling;
+      }
+    }
+    if (top === null || isNaN(top)) {
+      var p = svgEl.querySelector('path.c[data-iso="' + me + '"]');
+      if (p && p.getBBox) { var bb = p.getBBox(); top = bb.y; bot = bb.y + bb.height; ax = bb.x + bb.width / 2; }
+    }
+    if (top === null || isNaN(top)) { mapwrap.style.top = bandTop + 'px'; return; }
+    var midY = (top + (isNaN(bot) || bot === null ? top : bot)) / 2;
+    var s = window.innerWidth / 1920, k = 1;
+    if (fs > 0 && s > 0) k = Math.max(1, Math.min(3, 16 / (fs * s)));
+    if (k > 1.05) {
+      mapwrap.style.top = bandTop + 'px';
+      mz.k = k;
+      mz.x = 960 - (ax || 960) * k;
+      mz.y = bandMid - bandTop - midY * k;
+      clampMap();
+      applyMap();
+      return;
+    }
+    mz.k = 1; mz.x = 0; mz.y = 0;
+    applyMap();
+    var T = Math.round(bandMid - midY);
+    mapwrap.style.top = Math.max(bandBot - 1080, Math.min(bandTop, T)) + 'px';
+  }
+
   function fit() {
     var w = window.innerWidth, h = window.innerHeight;
     var s = w / 1920;
@@ -1107,15 +1159,7 @@ window.UI = (function () {
     if (mapwrap) {
       mapwrap.style.left = '0px';
       mapwrap.style.right = '0px';
-      if (sh < 1070) {
-        mapwrap.style.top = '116px';
-        mapwrap.style.height = '1080px';
-        mapwrap.style.bottom = 'auto';
-      } else {
-        mapwrap.style.top = '0px';
-        mapwrap.style.height = '';
-        mapwrap.style.bottom = '0px';
-      }
+      frameHome(sh);
     }
     var rot = document.getElementById('rotate');
     if (rot) rot.style.display = (h > w * 1.03 && w < 900) ? 'flex' : 'none';
@@ -1186,7 +1230,7 @@ window.UI = (function () {
     if (!seen && !document.getElementById('boot') && (location.hash || '').indexOf('shot') < 0) setTimeout(function () { showTour(0); }, 700);
 
     var mm = /me=([A-Z]{2})/.exec(location.hash || '');
-    if (mm && G.state().me !== mm[1]) { G.reset(mm[1]); renderMapSvg(); refresh(); chrome(); refresh(); }
+    if (mm && G.state().me !== mm[1]) { G.reset(mm[1]); renderMapSvg(); frameHome(Math.max(620, Math.round(1920 * window.innerHeight / window.innerWidth))); refresh(); chrome(); refresh(); }
     var m = /shot=([a-z]+)-?([A-Z]{2}|[a-z]+)?/.exec(location.hash || '');
     if (/heat=1/.test(location.hash || '')) { var Sh = G.state(); Sh.heat = true; refresh(); }
     if (m) {
