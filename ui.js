@@ -124,6 +124,7 @@ window.UI = (function () {
       '<i id="bootbar" style="display:block;height:100%;width:0;background:linear-gradient(90deg,#8a6c22,#d4af5a);transition:width 1s linear"></i></div>' +
       '<div id="boottip" style="font-size:14px;opacity:.85;max-width:340px;text-align:center">' + tips[Math.floor(Math.random() * tips.length)] + '</div>';
     document.body.appendChild(ov);
+    setTimeout(fitBoot, 30); setTimeout(fitBoot, 600); setTimeout(fitBoot, 1800);
     setTimeout(function () { var b = document.getElementById('bootbar'); if (b) b.style.width = '100%'; }, 60);
     setTimeout(function () { startScreen(ov); }, 1150);
   }
@@ -202,6 +203,8 @@ window.UI = (function () {
       for (var i = 0; i < all.length; i++) all[i].classList.toggle('on', all[i].getAttribute('data-sw') === v);
       document.getElementById('bootinfo').innerHTML = infoFor(v);
     });
+    fitBoot();
+    setTimeout(fitBoot, 120);
   }
 
   function chrome() {
@@ -1075,6 +1078,21 @@ window.UI = (function () {
   }
 
   /* ------------------------------- التهيئة ------------------------------- */
+  function fitBoot() {
+    var ov = document.getElementById('boot');
+    if (!ov) return;
+    var wrap = ov.querySelector('.wrap');
+    if (!wrap) return;
+    wrap.style.transform = 'none';
+    ov.style.overflow = 'auto';
+    var avail = window.innerHeight, need = wrap.scrollHeight;
+    if (!need || need <= avail + 2) return;
+    var r = Math.max(0.40, avail / need);
+    wrap.style.transformOrigin = '50% 0';
+    wrap.style.transform = 'scale(' + r.toFixed(3) + ')';
+    ov.style.overflow = 'hidden';
+  }
+
   function fit() {
     var w = window.innerWidth, h = window.innerHeight;
     var s = w / 1920;
@@ -1086,8 +1104,22 @@ window.UI = (function () {
     stage.style.top = '0';
     stage.style.transformOrigin = '0 0';
     stage.style.transform = 'scale(' + s + ')';
+    if (mapwrap) {
+      mapwrap.style.left = '0px';
+      mapwrap.style.right = '0px';
+      if (sh < 1070) {
+        mapwrap.style.top = '116px';
+        mapwrap.style.height = '1080px';
+        mapwrap.style.bottom = 'auto';
+      } else {
+        mapwrap.style.top = '0px';
+        mapwrap.style.height = '';
+        mapwrap.style.bottom = '0px';
+      }
+    }
     var rot = document.getElementById('rotate');
     if (rot) rot.style.display = (h > w * 1.03 && w < 900) ? 'flex' : 'none';
+    fitBoot();
   }
 
   function init() {
