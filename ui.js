@@ -324,28 +324,51 @@ window.UI = (function () {
   function declutter(k) {
     if (!svgEl) return;
     var me = G.state().me, i, j;
-    var ts = svgEl.querySelectorAll('text.lh');
-    var list = [];
+    var near = (window.NEAR && window.NEAR[me]) || [];
+    var rk = window.RANK || {};
+    var dk = svgEl.__defK || k;
+    var relax = Math.max(0, k / dk - 1);
+    var maxRank = Math.min(6, 2 + Math.floor(relax * 6));
+    var cx = (960 - mz.x) / mz.k, cy = (540 - mz.y) / mz.k;
+    var hw = (960 / mz.k) * 0.22, hh = (540 / mz.k) * 0.22;
+    function rankOf(iso) {
+      if (iso === me) return -1;
+      if (near.indexOf(iso) >= 0) return 0;
+      return rk[iso] || 6;
+    }
+    function allowed(iso, x, y) {
+      if (iso === me || near.indexOf(iso) >= 0) return true;
+      if ((rk[iso] || 6) <= maxRank) return true;
+      return Math.abs(x - cx) < hw && Math.abs(y - cy) < hh;
+    }
+
+    /* الأسماء: اسم واحد لكل دولة — الدولة الحالية وجيرانها والقوى الكبرى، والباقي عند التقريب أو التحريك */
+    var ts = svgEl.querySelectorAll('text.lh, text.lt');
+    var byIso = {}, order = [];
     for (i = 0; i < ts.length; i++) {
       var t = ts[i];
+      var iso = t.getAttribute('data-iso') || '';
       var f = t.__f !== undefined ? t.__f : (parseFloat(t.getAttribute('font-size')) || 12);
       var x = parseFloat(t.getAttribute('x')), y = parseFloat(t.getAttribute('y'));
       if (isNaN(x) || isNaN(y)) continue;
-      var txt = t.textContent || '';
-      var fm = f / Math.max(0.4, k);
-      list.push({
-        t: t, f: f, iso: t.getAttribute('data-iso') || '', x: x, y: y,
-        w: fm * 0.62 * txt.length, h: fm * 1.18
-      });
+      var isLt = /\blt\b/.test(t.getAttribute('class') || '');
+      var sc = (isLt ? 1000 : 0) + f;
+      var cur = byIso[iso];
+      if (!cur) { byIso[iso] = { t: t, f: f, x: x, y: y, sc: sc }; order.push(iso); }
+      else if (sc > cur.sc) { cur.t.style.display = 'none'; byIso[iso] = { t: t, f: f, x: x, y: y, sc: sc }; }
+      else { t.style.display = 'none'; }
     }
-    list.sort(function (a, b) {
-      if (a.iso === me) return -1;
-      if (b.iso === me) return 1;
-      return b.f - a.f;
-    });
+    var list = [];
+    for (i = 0; i < order.length; i++) {
+      var L0 = byIso[order[i]];
+      var fm = L0.f / Math.max(0.4, k);
+      list.push({ t: L0.t, iso: order[i], x: L0.x, y: L0.y, p: rankOf(order[i]),
+        w: fm * 0.62 * (L0.t.textContent || '').length, h: fm * 1.18 });
+    }
+    list.sort(function (a, b) { return a.p - b.p; });
     var placed = [];
     for (i = 0; i < list.length; i++) {
-      var L = list[i], ok = L.f * (window.innerWidth / 1920) >= 5.5;
+      var L = list[i], ok = allowed(L.iso, L.x, L.y);
       for (j = 0; j < placed.length && ok; j++) {
         var P = placed[j];
         if (Math.abs(L.x - P.x) < (L.w + P.w) / 2 + 1.5 &&
@@ -353,6 +376,30 @@ window.UI = (function () {
       }
       L.t.style.display = ok ? '' : 'none';
       if (ok) placed.push(L);
+    }
+
+    /* أعلام: علم واحد لكل دولة، ولا يتقارب علمان أكثر من حجم العلم */
+    var gs = svgEl.querySelectorAll('g[data-iso]');
+    var cl = [];
+    for (i = 0; i < gs.length; i++) {
+      var g = gs[i], gi = g.getAttribute('data-iso') || '';
+      var im = g.querySelector('image');
+      if (!im) continue;
+      cl.push({ g: g, iso: gi,
+        x: (parseFloat(im.getAttribute('x')) || 0) + 12,
+        y: (parseFloat(im.getAttribute('y')) || 0) + 12,
+        p: rankOf(gi) });
+    }
+    cl.sort(function (a, b) { return a.p - b.p; });
+    var cp = [];
+    for (i = 0; i < cl.length; i++) {
+      var C = cl[i], ok2 = allowed(C.iso, C.x, C.y);
+      for (j = 0; j < cp.length && ok2; j++) {
+        var Q = cp[j];
+        if (Math.abs(C.x - Q.x) < 25 && Math.abs(C.y - Q.y) < 25) ok2 = false;
+      }
+      C.g.style.display = ok2 ? '' : 'none';
+      if (ok2) cp.push(C);
     }
   }
 
@@ -379,13 +426,13 @@ window.UI = (function () {
     }
   }
   function clampMap() {
-    mz.k = Math.min(3.6, Math.max(1, mz.k));
+    mz.k = Math.min(4.5, Math.max(1, mz.k));
     if (mz.k <= 1.001) { mz.k = 1; mz.x = 0; mz.y = 0; return; }
     mz.x = Math.min(0, Math.max(1920 - 1920 * mz.k, mz.x));
     mz.y = Math.min(0, Math.max(1080 - 1080 * mz.k, mz.y));
   }
   function zoomAt(px, py, nk) {
-    nk = Math.min(3.6, Math.max(1, nk));
+    nk = Math.min(4.5, Math.max(1, nk));
     mz.x = px - (px - mz.x) * (nk / mz.k);
     mz.y = py - (py - mz.y) * (nk / mz.k);
     mz.k = nk;
@@ -1202,10 +1249,12 @@ window.UI = (function () {
       mz.x = 960 - (ax || 960) * k;
       mz.y = bandMid - midY * k;
       clampMap();
+      svgEl.__defK = mz.k;
       applyMap();
       return;
     }
     mz.k = 1; mz.x = 0; mz.y = 0;
+    svgEl.__defK = 1;
     applyMap();
     scaleLabels(1);
     if (full) { mapwrap.style.top = '0px'; return; }
