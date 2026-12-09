@@ -346,8 +346,11 @@ window.UI = (function () {
   }
 
   function updateMinimap() {
-    var ms = document.getElementById('minisvg'), rc = document.getElementById('minivp');
-    if (!ms || !rc || !svgEl) return;
+    var ms = document.getElementById('minisvg');
+    if (!ms || !svgEl) return;
+    if (!ms.__built) buildMinimap();
+    var rc = document.getElementById('minivp');
+    if (!rc) return;
     var m = svgEl.getScreenCTM();
     if (!m) return;
     var inv = m.inverse();
