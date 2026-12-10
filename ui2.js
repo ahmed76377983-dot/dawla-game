@@ -847,7 +847,7 @@ window.UI = (function () {
         '<div class="sp">' + (ongoing
           ? '<span class="tag bad">حرب</span><button class="b" data-a="peace" data-iso="' + iso + '">وقف النار</button>'
           : (pendingWar === iso
-            ? '<button class="b danger" data-a="war" data-iso="' + iso + '">تأكيد الحرب</button><button class="b ghost" data-a="cancelwar">إلغاء</button>'
+            ? '<button class="b danger" data-a="war" data-iso="' + iso + '" data-ok="1">تأكيد الحرب</button><button class="b ghost" data-a="cancelwar">إلغاء</button>'
             : '<button class="b danger" data-a="askwar" data-iso="' + iso + '">أعلن الحرب</button>')) +
         '</div></div>';
     });
