@@ -754,7 +754,7 @@ html.app-hidden *,html.app-hidden *::before,html.app-hidden *::after{
 
 /* d58: war goals chips */
 .wgoal{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 2px}
-.gchip{height:22px;padding:0 8px;border-radius:11px;border:1px solid rgba(201,166,94,.35);white-space:nowrap;
- background:rgba(12,20,32,.5);color:#bfb391;font:600 11px/1 inherit;cursor:pointer;opacity:.85}
-.gchip.on{opacity:1}
+.gchip{height:24px;padding:0 10px;border-radius:12px;border:1px solid rgba(201,166,94,.45);white-space:nowrap;
+ background:rgba(12,20,32,.5);color:#e0d3ae;font:600 12px/1 inherit;cursor:pointer}
+.gchip.on{background:linear-gradient(180deg,#e2c07a,#b98f3e);color:#20180a;border-color:#e2c07a}
 .gchip.on{background:linear-gradient(180deg,#e2c07a,#b98f3e);color:#20180a;border-color:#e2c07a}
