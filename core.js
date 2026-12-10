@@ -260,7 +260,7 @@ window.G = (function () {
           industry: S.res.industry, popularity: S.res.popularity }
       : stats(iso);
     var v = c.army * (0.60 + c.industry / 200) * (0.70 + c.popularity / 150);
-    if (iso === S.me && nucStep() >= 4) v *= 1.15;
+    if (iso === S.me && nucStep() >= 3) v *= 1.15;
     if (iso !== S.me && S.d && S.d.blockade && S.d.blockade[iso]) v *= 0.85;
     return v;
   }
@@ -1038,23 +1038,6 @@ window.G = (function () {
         note('رفع مكافحة التجسس للمستوى ' + S.spy.def, 'good');
         return { ok: true, msg: 'مكافحة التجسس الآن المستوى ' + S.spy.def };
       }
-      case 'nucstep': {
-        if (!S.nuc) S.nuc = { step: 0 };
-        var st0 = nucStep();
-        if (st0 >= NUC.length) return { ok: false, msg: 'وصلت آخر درجة في السلم' };
-        var stp = NUC[st0];
-        if (S.res.budget < stp.c) return { ok: false, msg: 'الميزانية لا تكفي (' + stp.c + ' مليار)' };
-        if (!spend(stp.o)) return noOrders();
-        S.res.budget -= stp.c;
-        S.nuc.step = st0 + 1;
-        S.rel = S.rel || {};
-        Object.keys(S.rel).forEach(function (k) { S.rel[k] = clamp(S.rel[k] - 4, -100, 100); });
-        if (S.nuc.step === 4) {
-          S.res.popularity = clamp(S.res.popularity + 5, 0, 100);
-          note('أعلنت الردع النووي', 'good');
-        }
-        return { ok: true, msg: 'أنجزت: ' + stp.n + ' (' + S.nuc.step + '/' + NUC.length + ')' };
-      }
       case 'intel-up': {
         if (S.spy.level >= 5) return { ok: false, msg: 'شبكة التجسس في أعلى مستوى' };
         var ic = 10 + S.spy.level * 6;
@@ -1445,12 +1428,11 @@ window.G = (function () {
 
   /* ================= 58: السلم النووي ================= */
   var NUC = [
-    { n: 'برنامج بحث مدني', c: 18, o: 2 },
-    { n: 'منشأة تخصيب', c: 34, o: 3 },
-    { n: 'اختبار أول', c: 52, o: 3 },
-    { n: 'ردع معلن', c: 40, o: 2 }
+    { n: 'مفاعل بحثي' },
+    { n: 'تخصيب وقدرة تصنيع' },
+    { n: 'ردع نووي' }
   ];
-  function nucStep() { return (S.nuc && S.nuc.step) || 0; }
+  function nucStep() { return (S.nuke && S.nuke.stage) || 0; }
   function nucTick(g) {
     if (!S.nuc) return;
     var st = nucStep();
