@@ -911,6 +911,8 @@ window.G = (function () {
     var iD = 0.5 + m.edu * 0.4 + m.science * 0.3 - (S.res.energy < 35 ? 1.2 : 0);
     var aD = 0.6 + m.science * 0.5 + (net > 0 ? 0.3 : -0.4);
 
+    S.res.popularity = clamp(S.res.popularity, 0, 100);
+    S.unrest = clamp(S.unrest, 0, 100);
     var popB = S.res.popularity;
     var pD = (S.res.food - 50) * 0.05 + (S.res.energy - 50) * 0.035 +
       (net > 1 ? 0.5 : (net < 0 ? -0.9 : 0)) + m.laws * 0.7 - m.taxes * 0.7 - wars * 1.2 +
