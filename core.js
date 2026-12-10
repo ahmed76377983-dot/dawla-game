@@ -518,6 +518,13 @@ window.G = (function () {
         S.rel[iso] = clamp(rel(iso) + 9, -100, 100);
         note('افتتحت سفارة في ' + nm, 'good');
         return { ok: true, msg: 'تم افتتاح سفارة في ' + nm + ' — العلاقة +9' };
+      case 'logistics': {
+        var wc = Object.keys(S.d.war).filter(function (k) { return S.d.war[k]; }).length;
+        if (!wc) return { ok: false, msg: 'لا حرب قائمة' };
+        if (!spend(1)) return noOrders();
+        S.logi = (S.logi || 0) + 1;
+        return { ok: true, msg: 'عقدت صفقة إمداد — الشهر القادم بلا تآكل' };
+      }
       case 'buildline': {
         var ln = null;
         LINES.forEach(function (x) { if (x.id === iso) ln = x; });
@@ -770,10 +777,11 @@ window.G = (function () {
       case 'war': {
         if (S.d.war[iso]) return { ok: false, msg: 'أنت في حرب مع ' + nm + ' بالفعل' };
         if (!spend(2)) return noOrders();
-        var me = strength(S.me), them = strength(iso) * 1.22;
+        var me = strength(S.me) * terrainMod(iso), them = strength(iso) * 1.22;
         var p = me / (me + them);
         var win = Math.random() < clamp(p * 1.08, 0.08, 0.93);
         var lines = [];
+        lines.push('أرض ' + nm + ': ' + TERNAME[terrainOf(iso)]);
         if (win) {
           var gain = Math.round(6 + them / 55);
           S.res.budget += gain;
@@ -1283,6 +1291,47 @@ window.G = (function () {
   function noOrders() { return { ok: false, msg: 'لا توجد نقاط أوامر — أنهِ الشهر أولاً' }; }
 
   /* ------------------------------ نهاية الشهر ------------------------------ */
+  /* ================= 53: الأرض في الحرب ================= */
+  var TERRAIN = {};
+  (function () {
+    var m = ['IR', 'TR', 'AF', 'PK', 'CH', 'AT', 'GE', 'AM', 'NP', 'PE', 'BO', 'EC', 'CO', 'MX', 'ET', 'KE', 'MA', 'DZ', 'IQ', 'SY', 'LB', 'GR', 'IT', 'ES', 'JP', 'KR', 'CN', 'IN', 'MM', 'TH', 'VN', 'CL', 'AR', 'SA', 'YE', 'OM'];
+    m.forEach(function (k) { TERRAIN[k] = 'mountain'; });
+    ['SA', 'AE', 'KW', 'QA', 'LY', 'SD', 'MR', 'NE', 'TD', 'EG', 'DZ', 'JO', 'IQ', 'SY', 'OM', 'YE', 'MN', 'AU', 'NA', 'BW'].forEach(function (k) {
+      if (!TERRAIN[k]) TERRAIN[k] = 'desert';
+    });
+  })();
+  var TERNAME = { mountain: 'جبال', desert: 'صحراء', plain: 'سهول' };
+  function terrainOf(iso) { return TERRAIN[iso] || 'plain'; }
+  function terrainMod(iso) {
+    var t = terrainOf(iso);
+    return t === 'mountain' ? 0.78 : t === 'desert' ? 0.88 : 1.0;
+  }
+
+  /* ================= 54: خطوط الإمداد ================= */
+  function logisticsTick(g7) {
+    if (!S.warM) S.warM = {};
+    var wars = Object.keys(S.d.war).filter(function (k) { return S.d.war[k]; });
+    if (!wars.length) { S.warM = {}; S.logi = 0; return; }
+    var paid = S.logi || 0;
+    var cost = 0;
+    wars.forEach(function (iso) {
+      S.warM[iso] = (S.warM[iso] || 0) + 1;
+      cost += 1.2 + S.warM[iso] * 0.45;
+    });
+    if (paid >= 1) {
+      S.res.budget -= cost;
+      S.logi = Math.max(0, paid - 1);
+      g7.push('إمداد الجيش: -' + cost.toFixed(1) + ' مليار • الروح مستقرة');
+    } else {
+      ['inf', 'arm', 'air', 'navy'].forEach(function (k) {
+        S.morale[k] = clamp(S.morale[k] - (1.4 + wars.length * 0.6), 0, 100);
+      });
+      S.res.army = Math.max(40, S.res.army - 1.2);
+      g7.push('الجيش بلا إمداد: الروح تنزل والقوة تتآكل');
+    }
+    return cost;
+  }
+
   /* ================= 50: التصنيف الائتماني ================= */
   var RATINGS = [
     { n: 'AAA', min: 88 }, { n: 'AA', min: 78 }, { n: 'A', min: 68 }, { n: 'BBB', min: 56 },
@@ -2016,6 +2065,7 @@ window.G = (function () {
     try { ratingTick(g6); } catch (eR) {}
     try { linesTick(g6); } catch (eI) {}
     try { migTick(g6); } catch (eMg) {}
+    try { logisticsTick(g7); } catch (eLg) {}
     try { cabTick(g7); } catch (eB) {}
     /* مظاهرات */
     if (S.unrest > 55 && Math.random() < (S.unrest - 45) / 120) {
@@ -2193,6 +2243,7 @@ window.G = (function () {
     TEMPER: TEMPER, MAJORS: MAJORS, leaderOf: leaderOf, GOODS: D.GOODS,
     ORG_MEMBERS: ORG_MEMBERS, orgMembers: orgMembers, openVote: openVote, voteTally: voteTally, GDEM: GDEM,
     OUTLETS: OUTLETS, outlets: outlets, outletDef: outletDef, ANAME: ANAME, MNAME: MNAME,
-    PARTIES: PARTIES, parties: parties, RATINGS: RATINGS, ratingName: ratingName, LINES: LINES
+    PARTIES: PARTIES, parties: parties, RATINGS: RATINGS, ratingName: ratingName, LINES: LINES,
+    TERNAME: TERNAME, terrainOf: terrainOf, TERRAIN: TERRAIN
   };
 })();
