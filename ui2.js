@@ -1422,8 +1422,8 @@ window.UI = (function () {
       var info = f
         ? ('جيش ' + f.army + ' • ميزانية ' + f.budget + 'B • الشهر ' + (f.at + 1))
         : 'لا يوجد ملف — أرسل عملية تجسس';
-      body += '<div class="row"><img class="fg" src="' + G.flag(iso) + '">' +
-        '<div><div class="nm">' + G.nameOf(iso) + '</div><div class="m">' + info + '</div></div>' +
+      body += '<div class="row" data-dos="' + iso + '" style="cursor:pointer"><img class="fg" src="' + G.flag(iso) + '">' +
+        '<div><div class="nm">' + G.nameOf(iso) + ' <span class="doslink">الملف &#8250;</span></div><div class="m">' + info + '</div></div>' +
         '<div class="sp">' +
         '<button class="b" data-a="spy" data-iso="' + iso + '">تجسس</button>' +
         '<button class="b ghost" data-a="sabotage" data-iso="' + iso + '">تخريب</button>' +
@@ -1433,6 +1433,61 @@ window.UI = (function () {
     sheet('الاستخبارات', 'تجسس وتخريب وإثارة', body);
   };
 
+  /* ------------------------------- ملف الدولة (بند 43) ------------------------------- */
+  var dosIso = null;
+  function dosLock(txt) { return '<div class="dlock">' + txt + '</div>'; }
+  function dossierBody(iso) {
+    var S = G.state();
+    var f = S.intel && S.intel[iso];
+    var lv = (S.spy && S.spy.level) || 1;
+    var st = G.stats(iso), nm = G.nameOf(iso), r = G.rel(iso);
+    var h = '<div class="dhead"><img class="fg" src="' + G.flag(iso) + '">' +
+      '<div><div class="dn">' + nm + '</div><div class="dm">' + (f ? 'ملف مفتوح — آخر تحديث الشهر ' + (f.at + 1) : 'لا يوجد ملف بعد') +
+      ' • الشبكة مستوى ' + lv + '</div></div>' +
+      '<span class="drel ' + (r >= 0 ? 'up' : 'dn') + '">' + (r >= 0 ? '+' : '') + Math.round(r) + '</span></div>';
+    h += '<div class="dsec"><h4>الملف العام</h4><div class="s">عدد السكان ' + fmtNum(st.pop) + ' مليون • العلاقة ' +
+      (r >= 45 ? 'ودية' : r >= 0 ? 'عادية' : r >= -40 ? 'متوترة' : 'معادية') + '</div></div>';
+    if (!f) {
+      h += dosLock('كل الأقسام مقفلة. عملية تجسس واحدة تفتح القوة العسكرية والاقتصاد.') +
+        '<div style="margin-top:10px"><button class="b" data-a="spy" data-iso="' + iso + '">أرسل عملية تجسس</button></div>';
+      return h;
+    }
+    h += '<div class="dsec"><h4>القوة العسكرية</h4><div class="big">' + fmtNum(f.army) + '</div>' +
+      '<div class="s">قوة تقديرية مقارنة بقوتك ' + Math.round(G.strength(S.me)) + ' — ' +
+      (f.army > G.strength(S.me) * 1.2 ? 'أقوى منك، الحرب خسارة صافية.' : f.army < G.strength(S.me) * 0.8 ? 'أضعف منك، لكن الحساب يتغير بالتحالفات.' : 'متكافئة. النصر هنا بالحلف لا بالجيش.') + '</div></div>';
+    h += '<div class="dsec"><h4>الاقتصاد</h4><div class="big">' + fmtB(f.budget) + '</div>' +
+      '<div class="s">ميزانية تقديرية • الصناعة ' + Math.round(st.industry) + ' من 100</div></div>';
+    if (lv >= 2) {
+      var hostile = r < -20 || S.d.war[iso];
+      h += '<div class="dsec"><h4>النوايا</h4><div class="s">' +
+        (hostile ? 'الملف يقول إنهم يعدّون عملاً ضدنا. حذار من تحرك مباغت هذا العام.'
+          : r > 45 ? 'لا نية عدائية. فرصة لتحالف أو اتفاق تجاري قبل أن يتغير الرئيس.'
+          : 'لا عداء معلن ولا صداقة. ينتظرون من يدفع أكثر.') + '</div></div>';
+      var weak = st.industry < 45 ? 'الصناعة هي كعب أخيلهم — حظر أو تخريب صناعي يؤلم أكثر من جيش.'
+        : st.food < 45 ? 'الغذاء نقطة ضعفهم — الحصار يترك أثره في شهرين.'
+        : st.energy < 45 ? 'الطاقة أضعف قطاعاتهم — إغلاق ممر إمداد يوقف مصانعهم.'
+        : 'لا ضعف واضح. لا تدخل حرباً معهم وحدك.';
+      h += '<div class="dsec"><h4>نقاط الضعف</h4><div class="s">' + weak + '</div></div>';
+    } else {
+      h += dosLock('النوايا ونقاط الضعف تحتاج شبكة استخبارات بمستوى 2.');
+    }
+    if (lv >= 3) {
+      h += '<div class="dsec secret"><h4>الملف السري</h4><div class="s">' +
+        'مصدر داخل وزارتهم: خططهم للعام القادم ' + (st.army > 40 ? 'توسّع عسكري محدود' : 'تثبيت وحدود') +
+        '، وكل قرار كبير يمر عبر ' + (st.industry > 55 ? 'مجلس الصناعة' : 'القيادة الأمنية') +
+        '. أي ضغط على هذا الباب يوقف قراراتهم أسبوعين.</div></div>';
+    } else {
+      h += dosLock('الملف السري يحتاج شبكة استخبارات بمستوى 3.');
+    }
+    h += '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">' +
+      '<button class="b" data-a="spy" data-iso="' + iso + '">حدّث الملف</button>' +
+      '<button class="b ghost" data-a="sabotage" data-iso="' + iso + '">تخريب</button></div>';
+    return h;
+  }
+  PANELS.dossier = function () {
+    var iso = dosIso || 'SA';
+    sheet('ملف ' + G.nameOf(iso), 'ما نعرفه عنهم، وما لم نعرفه بعد', dossierBody(iso));
+  };
   PANELS.nuke = function () {
     var S = G.state();
     var st = S.nuke.stage;
@@ -2003,6 +2058,11 @@ window.UI = (function () {
     PANELS[id]();
   }
   document.addEventListener('click', function (e) {
+    var dz = e.target && e.target.closest ? e.target.closest('[data-dos]') : null;
+    if (dz && sheetEl.contains(dz)) {
+      e.preventDefault(); e.stopPropagation();
+      dosIso = dz.getAttribute('data-dos'); openPanel('dossier'); return;
+    }
     var b = e.target && e.target.closest ? e.target.closest('[data-panel]') : null;
     if (!b || !sheetEl.contains(b)) return;
     e.preventDefault(); e.stopPropagation();
