@@ -160,6 +160,15 @@ body.showlbl .btn .lbl{display:block}
 .card .kv{display:flex;justify-content:space-between;font-size:15.5px;font-weight:700;
   background:rgba(255,255,255,.45);border-radius:6px;padding:4px 8px}
 .card .kv span{color:#6b5322}
+.card .stats{padding:10px 12px 4px;display:flex;flex-direction:column;gap:7px}
+.card .st{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:9px;font-size:14.5px;font-weight:700;color:#5a4720}
+.card .st .k{min-width:62px}
+.card .st .tr{height:8px;border-radius:5px;background:#cdb98b;box-shadow:inset 0 1px 2px rgba(0,0,0,.35);overflow:hidden}
+.card .st .tr i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#8a6c22,#e2bd62);transition:width .35s ease}
+.card .st .tr i.dim{background:linear-gradient(90deg,#a9a9a9,#cfcfcf)}
+.card .st .v{min-width:58px;text-align:left;color:#2f2413}
+.card .ch .nm{line-height:1.05}
+.card .ch .sub{display:block;font-size:12.5px;font-weight:700;color:#c6d2e5;opacity:.92;margin-top:3px}
 .card .rel{padding:0 12px 8px}
 .card .rel .lb{display:flex;justify-content:space-between;font-size:14px;font-weight:700;color:#6b5322}
 .card .rel .bar{height:9px;border-radius:5px;background:#cbb583;margin-top:4px;overflow:hidden}
