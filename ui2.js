@@ -1440,7 +1440,8 @@ window.UI = (function () {
     ['fin', 'def', 'int', 'frn'].forEach(function (k) {
       var p = G.MINP[k], c = S.cab[k];
       body += '<div class="box"><h4>' + p.n + '</h4>' +
-        '<div class="big">' + (c.nm || 'وزير') + '</div>' +
+        '<div class="mhead"><span class="mframe">' + (c.nm || 'وزير').charAt(0) + '</span>' +
+        '<span class="big">' + (c.nm || 'وزير') + '</span></div>' +
         '<div class="s">المستوى ' + c.lv + ' • ' + G.TRAITS[c.tr] + '</div>' +
         '<div class="s">الولاء ' + Math.round(c.loy) + '%</div>' +
         '<div class="bar"><i class="' + (c.loy < 45 ? 'bad' : '') + '" style="width:' + Math.round(c.loy) + '%"></i></div>' +
