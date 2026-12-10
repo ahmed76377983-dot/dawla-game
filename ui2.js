@@ -1515,8 +1515,7 @@ window.UI = (function () {
         '<span class="lt t' + L.t + '">' + T.n + '</span></div>' +
         '<div class="lm">' + T.d + ' • العلاقة ' + (r >= 0 ? '+' : '') + r + '</div>' +
         '<div class="lm2">' + memLine(L) + '</div>' +
-        (L.act ? '<div class="la">' + L.act + '</div>' : '') + '</div>' +
-        moodBar(L.mood || 0) + '</div>';
+        (L.act ? '<div class="la">' + L.act + '</div>' : '') + moodBar(L.mood || 0) + '</div></div>';
     });
     sheet('قادة العالم', 'من يحكم، وكيف يفكر', body);
   };
