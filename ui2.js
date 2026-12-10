@@ -1329,6 +1329,20 @@ window.UI = (function () {
     var S = G.state();
     var UC = { inf: ['مشاة', 6, 1, 12], arm: ['مدرعات', 14, 2, 18], air: ['طيران', 26, 3, 10], navy: ['بحرية', 30, 3, 12] };
     var body = '<div class="hint">التدريب يستهلك قوة بشرية ويأخذ شهوراً. الإمداد ينقص كل شهر؛ نقصه يضعف الوحدات.</div>';
+    var mor0 = S.morale || { inf: 70, arm: 70, air: 70, navy: 70 };
+    body += '<div class="box"><h4>' + ico('sword') + ' تشكيل الجيش</h4><div class="forma">';
+    Object.keys(UC).forEach(function (k) {
+      var n = Math.min(18, S.mil[k] || 0), lv = S.upg[k] || 1, mo = Math.round(mor0[k] || 70);
+      var blocks = '';
+      for (var i = 0; i < 18; i++) {
+        blocks += '<i class="blk' + (i < n ? ' on' : '') + (i < n && mo < 45 ? ' low' : '') + '" style="opacity:' + (i < n ? (0.55 + 0.45 * (lv / 5)) : 1) + '"></i>';
+      }
+      body += '<div class="frow"><span class="fl2">' + UC[k][0] + '</span>' +
+        '<span class="fblocks">' + blocks + '</span>' +
+        '<span class="fv">' + (S.mil[k] || 0) + '</span></div>' +
+        '<div class="fbar"><i style="width:' + Math.min(100, mo) + '%" class="' + (mo < 45 ? 'bad' : '') + '"></i></div>';
+    });
+    body += '</div><div class="s">كل مربع وحدة واحدة (حتى ١٨). القوة تظهر بلون المربع، والشريط تحته روح الوحدة.</div></div>';
     body += '<div class="grid2">';
     Object.keys(UC).forEach(function (k) {
       var u = UC[k];
@@ -2028,6 +2042,17 @@ window.UI = (function () {
     }
     if (a === 'settab') { setTab = iso; openPanel('settings'); return; }
     if (a === 'legend') { var lg = document.getElementById('legend'); if (lg) lg.classList.toggle('on'); return; }
+    var BIGACT = { war: 1, peace: 1, embargo: 1, nuke: 1, newgame: 1 };
+    if (BIGACT[a] && !window.__bigPause) {
+      window.__bigPause = 1;
+      try { document.getElementById('stage').classList.add('brace'); } catch (e3) {}
+      setTimeout(function () {
+        try { document.getElementById('stage').classList.remove('brace'); } catch (e4) {}
+        window.__bigPause = 0;
+        handleAction(a, iso);
+      }, 200);
+      return;
+    }
     if (a === 'askwar') { pendingWar = iso; rerender(); return; }
     if (a === 'cancelwar') { pendingWar = null; rerender(); return; }
     var res = G.act(a, iso);
