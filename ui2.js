@@ -491,7 +491,8 @@ window.UI = (function () {
       el.setAttribute('x', best.x.toFixed(1));
       el.setAttribute('y', best.y.toFixed(1));
       var hw = halfW(best.x, best.y);
-      el.__maxW = hw * 1.9;
+      var capW = Math.min(bb.width * 0.95, Math.max(hw * 2.4, bb.width * 0.55));
+      el.__maxW = Math.max(12, capW);
       el.__boxW = bb.width;
     }
   }
