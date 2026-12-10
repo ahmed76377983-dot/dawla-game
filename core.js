@@ -1027,6 +1027,33 @@ window.G = (function () {
         note(out.join(' — '), hit ? 'mid' : 'bad');
         return { ok: true, msg: out.join(' — ') };
       }
+      case 'bondissue': {
+        if (bondTotal() >= 120) return { ok: false, msg: 'حجم السندات القائم مرتفع جداً' };
+        if (!spend(1)) return noOrders();
+        var amt = 20;
+        var coup = Math.round((0.008 + (100 - (S.rating || 50)) / 100 * 0.010) * amt * 100) / 100;
+        if (!S.bonds) S.bonds = [];
+        S.bonds.push({ amt: amt, coupon: coup, left: 24 });
+        S.res.budget += amt;
+        note('إصدار سندات بقيمة ' + amt + ' مليار', 'mid');
+        return { ok: true, msg: 'إصدار سندات: +' + amt + ' مليار، قسط شهري ' + coup + ' لمدة ٢٤ شهراً' };
+      }
+      case 'fundput': {
+        if (!S.fund) S.fund = { bal: 0 };
+        if (S.res.budget < 10) return { ok: false, msg: 'الميزانية لا تكفي' };
+        if (!spend(1)) return noOrders();
+        S.res.budget -= 10;
+        S.fund.bal += 10;
+        return { ok: true, msg: 'أودعت ١٠ مليار — رصيد الصندوق ' + S.fund.bal.toFixed(1) };
+      }
+      case 'fundtake': {
+        if (!S.fund) S.fund = { bal: 0 };
+        if (S.fund.bal < 10) return { ok: false, msg: 'رصيد الصندوق أقل من ١٠' };
+        if (!spend(1)) return noOrders();
+        S.fund.bal -= 10;
+        S.res.budget += 10;
+        return { ok: true, msg: 'سحبت ١٠ مليار — رصيد الصندوق ' + S.fund.bal.toFixed(1) };
+      }
       case 'comply': {
         var t0 = sancTier();
         if (!t0) return { ok: false, msg: 'لا عقوبات عليك' };
@@ -1495,6 +1522,33 @@ window.G = (function () {
     if (Math.abs(drift) > 0.6) {
       g.push('العملة ' + Math.round(curRate()) + ' من ١٠٠ • ' + (drift > 0 ? 'ضغط نزولي' : 'تحسّن'));
     }
+  }
+
+  /* ================= 61: السندات ================= */
+  function bondTotal() {
+    return (S.bonds || []).reduce(function (a, b) { return a + b.amt; }, 0);
+  }
+  function bondTick(g) {
+    if (!S.bonds || !S.bonds.length) return;
+    var pay = 0;
+    S.bonds.forEach(function (b) { pay += b.coupon; });
+    S.res.budget -= pay;
+    S.bonds.forEach(function (b) { b.left--; });
+    var keep = S.bonds.filter(function (b) { return b.left > 0; });
+    var done = S.bonds.length - keep.length;
+    S.bonds = keep;
+    g.push('قسط سندات: -' + pay.toFixed(1) + ' مليار' + (done ? ' • استحقاق ' + done + ' إصدار' : ''));
+  }
+
+  /* ================= 62: صندوق الثروة ================= */
+  function fundBal() { return (S.fund && S.fund.bal) || 0; }
+  function fundTick(g) {
+    if (!S.fund) S.fund = { bal: 0 };
+    if (S.fund.bal <= 0) return;
+    var rate = 0.0035 * (1 + ((S.rating || 50) - 50) / 200);
+    var gain = S.fund.bal * rate;
+    S.fund.bal += gain;
+    g.push('عائد الصندوق: +' + gain.toFixed(2) + ' مليار (الرصيد ' + S.fund.bal.toFixed(1) + ')');
   }
 
   /* ================= 50: التصنيف الائتماني ================= */
@@ -2236,6 +2290,8 @@ window.G = (function () {
     try { nucTick(g7); } catch (eNu) {}
     try { sancTick(g7); } catch (eSa) {}
     try { curTick(g7); } catch (eCu) {}
+    try { bondTick(g7); } catch (eBo) {}
+    try { fundTick(g7); } catch (eFu) {}
     try { cabTick(g7); } catch (eB) {}
     /* مظاهرات */
     if (S.unrest > 55 && Math.random() < (S.unrest - 45) / 120) {
@@ -2417,6 +2473,6 @@ window.G = (function () {
     TERNAME: TERNAME, terrainOf: terrainOf, TERRAIN: TERRAIN,
     WGOALS: WGOALS, WGOALDESC: WGOALDESC, goalOf: goalOf, cfOf: cfOf,
     NUC: NUC, nucStep: nucStep, spyDef: spyDef, spyOdds: spyOdds,
-    SANCN: SANCN, sancTier: sancTier, curRate: curRate
+    SANCN: SANCN, sancTier: sancTier, curRate: curRate, bondTotal: bondTotal, fundBal: fundBal
   };
 })();
