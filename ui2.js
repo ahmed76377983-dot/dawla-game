@@ -1309,7 +1309,7 @@ window.UI = (function () {
       '<div class="box"><h4>مجلس الوزراء</h4><div class="s">وزراء وصفات واضطراب.</div>' +
       '<div style="margin-top:8px;display:flex;gap:8px"><button class="b" data-panel="cabinet">افتح المجلس</button><button class="b" data-panel="council">مجلس المستشارين</button></div>' +
       '<div style="margin-top:8px;display:flex;gap:8px"><button class="b" data-panel="leaders">قادة العالم</button><button class="b" data-panel="contracts">عقود التجارة</button></div>' +
-      '<div style="margin-top:8px"><button class="b" data-panel="blocvote">تصويت الكتل</button></div></div>' +
+      '<div style="margin-top:8px;display:flex;gap:8px"><button class="b" data-panel="blocvote">تصويت الكتل</button><button class="b" data-panel="election">الانتخابات</button></div></div>' +
       '<div class="box"><h4>الإنشاءات</h4><div class="s">مشاريع تأخذ شهوراً.</div>' +
       '<div style="margin-top:8px"><button class="b" data-panel="build">افتح الإنشاءات</button></div></div>' +
       '<div class="box"><h4>الواردات</h4><div class="s">عروض استيراد شهرية.</div>' +
@@ -1598,6 +1598,42 @@ window.UI = (function () {
     sheet('تصويت الكتل', 'استمالة ثم قرار', body);
   };
 
+  /* ------------------------------- 49: ليلة الانتخابات ------------------------------- */
+  PANELS.election = function () {
+    var S = G.state();
+    G.parties();
+    var el = S.elec || { at: S.turn + 48, won: 0 };
+    var left = (el.at || 0) - S.turn;
+    var body = '<div class="hint">مئة مقعد. من يبلغ 51 يحكم. إن لم تبلغها فالحكم يحتاج ائتلافاً بثمن.</div>';
+    body += '<div class="box"><h4>' + (left > 0 ? 'الانتخابات بعد ' + left + ' شهر' : 'الانتخابات هذا الشهر') + '</h4>' +
+      '<div class="s">مرات الفوز ' + (el.won || 0) + (el.seats ? ' • آخر نتيجة: ' + (el.seats.rule || 0) + ' مقعداً لحزبك' : '') + '</div></div>';
+    if (el.seats) {
+      body += '<div class="box"><h4>توزيع المقاعد</h4>';
+      G.PARTIES.forEach(function (p) {
+        var v = el.seats[p.id] || 0;
+        body += '<div class="seatrow"><span class="pn" style="color:' + p.c + '">' + p.n + '</span>' +
+          '<span class="pbar"><i style="width:' + v + '%;background:' + p.c + '"></i></span>' +
+          '<span class="pv">' + v + '</span></div>';
+      });
+      body += '<div class="s" style="margin-top:6px">' + (el.majority ? 'لديك أغلبية' : 'لا أغلبية — 51 مطلوبة') + '</div></div>';
+      if (el.coal) {
+        body += '<div class="vres pass">حكومة ائتلافية مع ' + (function () {
+          var n = el.coal; G.PARTIES.forEach(function (p) { if (p.id === el.coal) n = p.n; }); return n;
+        })() + '</div>';
+      }
+      if (el.offer) {
+        var pn = el.offer.id;
+        G.PARTIES.forEach(function (p) { if (p.id === el.offer.id) pn = p.n; });
+        body += '<div class="box"><h4>عرض ائتلاف من ' + pn + '</h4>' +
+          '<div class="s">يطلب ' + el.offer.cost + ' مليار و' + el.offer.pop + ' نقطة من رصيدك السياسي مقابل ' + el.offer.need + ' مقعداً.</div>' +
+          '<div style="margin-top:8px"><button class="b" data-a="coalition" data-iso="' + el.offer.id + '">شكّل الحكومة (نقطة أمر)</button></div></div>';
+      }
+    } else {
+      body += emptyBox('people', 'لم تُجرَ انتخابات بعد', 'تُجرى كل 48 شهراً. الشعبية والاضطراب والبطالة تحدد حصة كل حزب.');
+    }
+    sheet('الانتخابات', 'أحزاب ومقاعد وائتلافات', body);
+  };
+
   PANELS.nuke = function () {
     var S = G.state();
     var st = S.nuke.stage;
@@ -1621,10 +1657,11 @@ window.UI = (function () {
         '<div class="mhead"><span class="mframe">' + (c.nm || 'وزير').charAt(0) + '</span>' +
         '<span class="big">' + (c.nm || 'وزير') + '</span></div>' +
         '<div class="s">المستوى ' + c.lv + ' • ' + G.TRAITS[c.tr] + '</div>' +
-        '<div class="s">الولاء ' + Math.round(c.loy) + '%</div>' +
+        '<div class="s">الولاء ' + Math.round(c.loy) + '%' + (c.scan ? ' • <b style="color:#9c3b22">فضيحة مفتوحة</b>' : '') + '</div>' +
         '<div class="bar"><i class="' + (c.loy < 45 ? 'bad' : '') + '" style="width:' + Math.round(c.loy) + '%"></i></div>' +
-        '<div style="margin-top:8px">' + (c.lv >= 4 ? '<span class="m">أعلى مستوى</span>' :
-          '<button class="b" data-a="hire" data-iso="' + k + '">ترقية (' + (9 + c.lv * 7) + 'B)</button>') + '</div></div>';
+        '<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">' + (c.lv >= 4 ? '<span class="m">أعلى مستوى</span>' :
+          '<button class="b" data-a="hire" data-iso="' + k + '">ترقية (' + (9 + c.lv * 7) + 'B)</button>') +
+        '<button class="b ghost" data-a="sack" data-iso="' + k + '">أقالة</button></div></div>';
     });
     body += '</div>';
     body += '<div class="box"><h4>الاضطراب الشعبي</h4><div class="big">' + Math.round(S.unrest) + '</div>' +
@@ -1684,7 +1721,22 @@ window.UI = (function () {
       '<button class="b ghost" data-a="social">حملة رقمية (3B)</button>' +
       '<button class="b ghost" data-a="press">سيطرة على الصحافة (4B)</button>' +
       '</div></div>';
-    sheet('الإعلام', 'حملات وسيطرة', body);
+    body += '<div class="box"><h4>المنصات</h4><div class="s">كل منصة تخاطب جمهوراً مختلفاً. استضافة منصة ترفع موقفها وترفع شعبية جمهورها، وتغضب منصة تنافسها.</div>';
+    var outs = G.outlets(), S2 = G.state();
+    G.OUTLETS.forEach(function (o) {
+      var cur = null;
+      outs.forEach(function (x) { if (x.id === o.id) cur = x; });
+      if (!cur) return;
+      var st = Math.round(cur.st);
+      var lbl = st > 45 ? 'معك' : st > 10 ? 'مائل لك' : st > -10 ? 'محايد' : st > -45 ? 'ضدك' : 'معادٍ';
+      var cls = st > 10 ? 'yes' : st < -10 ? 'no' : 'ab';
+      body += '<div class="vrow"><div><div class="nm">' + o.n + ' <span class="vs ' + cls + '">' + lbl + '</span></div>' +
+        '<div class="m">' + o.line + ' • جمهور ' + (G.ANAME[o.aud] || o.aud) + ' • وصول ' + Math.round(cur.reach) + '</div>' +
+        '<div class="obar"><i style="width:' + Math.round((st + 100) / 2) + '%"></i></div></div>' +
+        '<div class="sp"><button class="b ghost" data-a="court" data-iso="' + o.id + '">استضف (5B)</button></div></div>';
+    });
+    body += '</div>';
+    sheet('الإعلام', 'حملات وسيطرة ومنصات', body);
   };
 
   PANELS.courts = function () {
