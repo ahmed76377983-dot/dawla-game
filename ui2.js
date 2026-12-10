@@ -1306,7 +1306,7 @@ window.UI = (function () {
       '<div class="box"><h4>البرنامج النووي</h4><div class="s">مفاعل وتجربة وردع.</div>' +
       '<div style="margin-top:8px"><button class="b" data-panel="nuke">افتح البرنامج</button></div></div>' +
       '<div class="box"><h4>مجلس الوزراء</h4><div class="s">وزراء وصفات واضطراب.</div>' +
-      '<div style="margin-top:8px"><button class="b" data-panel="cabinet">افتح المجلس</button></div></div>' +
+      '<div style="margin-top:8px;display:flex;gap:8px"><button class="b" data-panel="cabinet">افتح المجلس</button><button class="b" data-panel="council">مجلس المستشارين</button></div></div>' +
       '<div class="box"><h4>الإنشاءات</h4><div class="s">مشاريع تأخذ شهوراً.</div>' +
       '<div style="margin-top:8px"><button class="b" data-panel="build">افتح الإنشاءات</button></div></div>' +
       '<div class="box"><h4>الواردات</h4><div class="s">عروض استيراد شهرية.</div>' +
@@ -2012,7 +2012,88 @@ window.UI = (function () {
   function rerender() { if (curPanel && PANELS[curPanel]) PANELS[curPanel](); }
 
   /* ------------------------------- نهاية الشهر ------------------------------- */
-  var ADVISOR = { name: 'كمال الشريف', role: 'مستشار الرئاسة' };
+  /* ------------------------------- مجلس المستشارين ------------------------------- */
+  var ADVISOR = { name: 'كمال الشريف', role: 'كبير المستشارين' };
+  var COUNCIL = [
+    { id: 'kamal', name: 'كمال الشريف', role: 'كبير المستشارين', tint: '#8fa3c4', face: 0,
+      bio: 'رجل دولة قديم. لا يحب الحروب ولا يحب العجز، ويقول الحقيقة بلا مجاملة.' },
+    { id: 'hala', name: 'د. هالة منصور', role: 'مستشارة الاقتصاد', tint: '#4fb3a4', face: 1,
+      bio: 'من البنك المركزي. ترى كل قرار من زاوية الفائدة والدين، وتكره المشاريع بلا مصدر تمويل.' },
+    { id: 'sami', name: 'الفريق سامي عبد الحميد', role: 'مستشار الأمن', tint: '#c0563f', face: 2,
+      bio: 'قاد ثلاث حملات. يرى أن التردد أغلى من الحرب، ويطالب بقوة ظاهرة لا سرية.' },
+    { id: 'nadir', name: 'نادر فؤاد', role: 'مستشار الإعلام', tint: '#d9a94a', face: 3,
+      bio: 'صحافي صار مستشاراً. يقيس كل شيء بمزاج الشارع، ويبيع القرار الصعب بخطاب جيد.' }
+  ];
+  function faceSVG(v, tint) {
+    var s = '<svg viewBox="0 0 44 44" class="fc" aria-hidden="true">';
+    s += '<circle cx="22" cy="22" r="20.5" fill="' + tint + '22" stroke="' + tint + '" stroke-width="1.1"/>';
+    s += '<path d="M7 41c2-8 8-11.5 15-11.5S35 33 37 41z" fill="' + tint + '" opacity=".9"/>';
+    s += '<circle cx="22" cy="18" r="8.6" fill="#e6c8a6"/>';
+    if (v === 0) {
+      s += '<path d="M13 14.5c.8-6 17.4-6 18 0-3.4-2.2-14.6-2.2-18 0z" fill="#c6cad2"/>';
+      s += '<rect x="15.4" y="16.2" width="5.6" height="3.8" rx="1.5" fill="none" stroke="#39414f" stroke-width="1.1"/>';
+      s += '<rect x="23" y="16.2" width="5.6" height="3.8" rx="1.5" fill="none" stroke="#39414f" stroke-width="1.1"/>';
+      s += '<path d="M21 18h2" stroke="#39414f" stroke-width="1.1"/>';
+    } else if (v === 1) {
+      s += '<path d="M22 5.5c-8.4 0-11.6 6-11.6 12.2 0 4.8 1.8 7.8 3.8 9.8-.9-6 1-11 7.8-11s8.7 5 7.8 11c2-2 3.8-5 3.8-9.8C33.6 11.5 30.4 5.5 22 5.5z" fill="' + tint + '"/>';
+      s += '<path d="M18.6 20.5c1 1.4 5.8 1.4 6.8 0" stroke="#a8805c" stroke-width="1.2" fill="none" stroke-linecap="round"/>';
+    } else if (v === 2) {
+      s += '<path d="M12.2 13.6c0-5.2 19.6-5.2 19.6 0l1 2.8H11.2z" fill="#3f4a33"/>';
+      s += '<path d="M11.2 16.4h21.6v1.4H11.2z" fill="#2b3324"/>';
+      s += '<path d="M18.4 23.4c1.8 1.3 5.4 1.3 7.2 0" stroke="#7a6448" stroke-width="1.7" fill="none" stroke-linecap="round"/>';
+    } else {
+      s += '<path d="M13.2 13.4c.6-6.2 17-6.2 17.6 0-2.4-2.4-5.4-3.4-8.8-3.4s-6.4 1-8.8 3.4z" fill="#23272f"/>';
+      s += '<path d="M15.2 19.6c0 6.4 3 9.6 6.8 9.6s6.8-3.2 6.8-9.6c-2.2 4.2-11.4 4.2-13.6 0z" fill="#23272f" opacity=".82"/>';
+    }
+    return s + '</svg>';
+  }
+  function councilReads() {
+    var S = G.state();
+    var wars = Object.keys(S.d.war).length, emb = Object.keys(S.d.embargo).length;
+    var net = 4.0 + S.res.industry * 0.055 + S.min.trade * 0.9 + S.min.taxes * 1.3 -
+      (S.res.army * 0.0055 + 1.6 + 0.25) - emb * 1.6 - wars * 2.2 - S.debt * (S.loanRate || 0.012);
+    var R = [];
+    var hl, ht;
+    if (S.res.budget < 8 || net < -1) { hl = 'الخزينة تنزف ' + Math.abs(net).toFixed(1) + ' مليار شهرياً. ارفع الضرائب أو جمّد مشروعاً، وإلا اقترضنا بفائدة تأكل ما نبني.'; ht = 'تقشف'; }
+    else if (S.debt > 130) { hl = 'الدين ' + fmtNum(S.debt) + ' مليار. كل مليار جديد يكلّفنا فائدته قبل أن ينتج شيئاً.'; ht = 'تقشف'; }
+    else if (net > 3) { hl = 'الفائض يسمح بمشروع كبير واحد، لا بخمسة صغيرة. اختر ما يبقى بعدك.'; ht = 'توسع'; }
+    else { hl = 'الميزانية متوازنة بالكاد. أي حرب هذا الشهر تُموّل من الدين.'; ht = 'ترقب'; }
+    R.push({ id: 'hala', axis: ht === 'توسع' ? 0.8 : -1, stance: ht, line: hl });
+    var sl, st2;
+    if (wars > 0) { sl = 'جيشنا يقاتل بلا هدف مكتوب. حدّد ما تريده من هذه الحرب قبل أن تصبح هي التي تحدد.'; st2 = 'تصعيد'; }
+    else if (S.unrest > 52) { sl = 'السخط ' + Math.round(S.unrest) + ' نقطة عن الانفجار. قوة على الشارع الآن أرحم من قوة بعد شهر.'; st2 = 'تصعيد'; }
+    else if (S.civil) { sl = 'الجيش منقسم. لا تأمر بعملية خارجية وأنت لا تضبط مدينتك.'; st2 = 'ترقب'; }
+    else { sl = 'الجيش يحتاج تدريباً لا عدداً. كتيبة مدرَّبة تساوي ثلاثاً على الورق.'; st2 = 'تهدئة'; }
+    R.push({ id: 'sami', axis: st2 === 'تصعيد' ? 1 : (st2 === 'تهدئة' ? -0.6 : 0), stance: st2, line: sl });
+    var nl, nt;
+    if (S.res.popularity < 42) { nl = 'الشعبية ' + Math.round(S.res.popularity) + '٪. خطاب واحد جيد هذا الأسبوع يساوي ميزانية وزارة كاملة.'; nt = 'تهدئة'; }
+    else if (S.corrupt > 45) { nl = 'الفساد صار حديث المقاهي. إقالة واحدة الآن تشتري ثقة سنة كاملة.'; nt = 'إصلاح'; }
+    else { nl = 'الصورة جيدة. اصرفها في قرار صعب الآن، لا بعد أن يملّ الناس.'; nt = 'توسع'; }
+    R.push({ id: 'nadir', axis: nt === 'تهدئة' ? -0.5 : 0.7, stance: nt, line: nl });
+    var split = (R[0].axis * R[1].axis < 0) || Math.abs(R[0].axis - R[1].axis) > 1.2;
+    var kl = split
+      ? 'هالة تريد شدّ الحزام وسامي يريد شدّ القبضة. لا يمكن الاثنان في شهر واحد — اختر واحداً واسمح للآخر أن يغضب.'
+      : 'المجلس شبه متفق هذا الشهر. استغل الهدوء في شيء لا يُشترى بالمال: تعليم أو يد تمتد لجار.';
+    R.push({ id: 'kamal', axis: 0, stance: split ? 'انقسام' : 'توافق', line: kl, chief: true });
+    return { reads: R, split: split };
+  }
+  function councilCard(r) {
+    var m = null;
+    for (var i = 0; i < COUNCIL.length; i++) if (COUNCIL[i].id === r.id) m = COUNCIL[i];
+    if (!m) return '';
+    return '<div class="cadv' + (r.chief ? ' chief' : '') + '">' + faceSVG(m.face, m.tint) +
+      '<div class="cb"><div class="cn">' + m.name + '<em>' + m.role + '</em>' +
+      '<span class="cs" style="color:' + m.tint + '">' + r.stance + '</span></div>' +
+      '<div class="cq">' + r.line + '</div></div></div>';
+  }
+  function councilBox() {
+    var C = councilReads();
+    var a = C.reads[0], b2 = C.reads[1], chief = C.reads[3];
+    var h = '<div class="council"><div class="chd"><span class="ct">مجلس المستشارين</span>' +
+      '<span class="cd ' + (C.split ? 'split' : '') + '">' + (C.split ? 'المجلس منقسم' : 'المجلس متفق') + '</span></div>' +
+      '<div class="crow">' + councilCard(a) + councilCard(b2) + '</div>' + councilCard(chief) + '</div>';
+    return h;
+  }
   function advisorLine() {
     var S = G.state();
     var wars = Object.keys(S.d.war).length, emb = Object.keys(S.d.embargo).length;
@@ -2028,10 +2109,19 @@ window.UI = (function () {
     return 'الوضع مستقر. هذه أفضل فرصة لبناء شيء يبقى بعدنا: صناعة، تعليم، أو يد تمتد لجار.';
   }
   function advisorBox(line) {
-    return '<div class="adv"><span class="av">' + ADVISOR.name.charAt(0) + '</span>' +
+    return '<div class="adv">' + faceSVG(COUNCIL[0].face, COUNCIL[0].tint) +
       '<div><div class="ah">' + ADVISOR.name + '<em>' + ADVISOR.role + '</em></div>' +
       '<div class="ad">' + line + '</div></div></div>';
   }
+  PANELS.council = function () {
+    var C = councilReads();
+    var body = '<div class="hint">أربعة مستشارين، لكل واحد قراءة مختلفة. الخلاف بينهم هو الخريطة الحقيقية لقرارك.</div>';
+    body += '<div class="council wide">' + C.reads.map(councilCard).join('') + '</div>';
+    body += '<div class="box"><h4>ملفات المستشارين</h4><div class="s">' +
+      COUNCIL.map(function (m) { return '<b style="color:' + m.tint + '">' + m.name + '</b> — ' + m.bio; }).join('<br>') +
+      '</div></div>';
+    sheet('مجلس المستشارين', 'من يوافقك ومن يعارضك', body, { wide: true });
+  };
   function doEndMonth() {
     var rep = G.endMonth();
     try { document.getElementById('stage').classList.add('cine'); } catch (e0) {}
@@ -2044,6 +2134,7 @@ window.UI = (function () {
       '<div><div class="h">' + rep.event.h + '</div><div class="d">' + rep.event.d + '</div></div></div>';
     try { rep.advisor = advisorLine(); } catch (e) {}
     if (rep.advisor) h += advisorBox(rep.advisor);
+    try { h += councilBox(); } catch (e1) {}
     h += '<div class="grid3">';
     rep.lines.forEach(function (l) {
       h += '<div class="box"><h4>' + l.t + '</h4><div class="big ' + l.tone + '">' + l.v + '</div>' +
