@@ -518,6 +518,49 @@ window.G = (function () {
         S.rel[iso] = clamp(rel(iso) + 9, -100, 100);
         note('افتتحت سفارة في ' + nm, 'good');
         return { ok: true, msg: 'تم افتتاح سفارة في ' + nm + ' — العلاقة +9' };
+      case 'court': {
+        var od = outletDef(iso);
+        if (!od) return { ok: false, msg: 'لا توجد منصة بهذا الاسم' };
+        if (S.res.budget < 5) return { ok: false, msg: 'الميزانية لا تكفي (5 مليار)' };
+        if (!spend(1)) return noOrders();
+        S.res.budget -= 5;
+        var oo = null;
+        outlets().forEach(function (o) { if (o.id === iso) oo = o; });
+        oo.st = clamp(oo.st + 25, -100, 100);
+        outlets().forEach(function (o) {
+          if (o.id !== iso && outletDef(o.id) && outletDef(o.id).aud !== od.aud) o.st = clamp(o.st - 8, -100, 100);
+        });
+        note('استضفت ' + od.n, 'good');
+        return { ok: true, msg: 'استضفت ' + od.n + ' — موقفها معك، ومنصة منافسة غضبت' };
+      }
+      case 'sack': {
+        if (!S.cab || !S.cab[iso]) return { ok: false, msg: 'لا يوجد وزير بهذا الاسم' };
+        var mw = S.cab[iso];
+        if (!spend(1)) return noOrders();
+        mw.lv = Math.max(1, mw.lv - 1);
+        mw.loy = 50; mw.scan = 0;
+        var hit = S.corrupt > 40 ? 3 : -3;
+        S.res.popularity = clamp(S.res.popularity + hit, 0, 100);
+        Object.keys(S.cab).forEach(function (k) { if (k !== iso) S.cab[k].loy = clamp(S.cab[k].loy - 7, 0, 100); });
+        note('أقالة ' + MNAME[iso], hit > 0 ? 'good' : 'bad');
+        return { ok: true, msg: 'أقلت ' + MNAME[iso] + ' — شعبية ' + (hit > 0 ? '+' : '') + hit + ' وولاء الباقين -7' };
+      }
+      case 'coalition': {
+        if (!S.elec || !S.elec.offer) return { ok: false, msg: 'لا يوجد عرض ائتلاف' };
+        var fo = S.elec.offer;
+        if (fo.id !== iso) return { ok: false, msg: 'هذا ليس العرض المطروح' };
+        if (S.res.budget < fo.cost) return { ok: false, msg: 'الميزانية لا تكفي (' + fo.cost + ' مليار)' };
+        if (!spend(1)) return noOrders();
+        S.res.budget -= fo.cost;
+        S.res.popularity = clamp(S.res.popularity - Math.round(fo.pop / 3), 0, 100);
+        S.elec.coal = fo.id;
+        S.elec.majority = true;
+        S.elec.won = (S.elec.won || 0) + 1;
+        S.unrest = clamp(S.unrest - 5, 0, 100);
+        S.elec.offer = null;
+        note('شكّلت حكومة ائتلافية', 'good');
+        return { ok: true, msg: 'ائتلاف مع ' + partyName(fo.id) + ' — ' + fo.cost + ' مليار وتنازلات' };
+      }
       case 'openvote': {
         if (!S.d.org || !S.d.org[iso]) return { ok: false, msg: 'لست عضواً في هذه الكتلة' };
         if (!spend(1)) return noOrders();
@@ -1215,6 +1258,141 @@ window.G = (function () {
   function noOrders() { return { ok: false, msg: 'لا توجد نقاط أوامر — أنهِ الشهر أولاً' }; }
 
   /* ------------------------------ نهاية الشهر ------------------------------ */
+  /* ================= 47: المنصات الإعلامية ================= */
+  var OUTLETS = [
+    { id: 'tv', n: 'التلفزيون الرسمي', aud: 'army', reach: 70, line: 'خط وطني حذر' },
+    { id: 'net', n: 'منصة الحدث', aud: 'youth', reach: 62, line: 'سريع، غاضب، يحب الفضائح' },
+    { id: 'press', n: 'صحيفة الوفد', aud: 'biz', reach: 46, line: 'اقتصادية، لا تعادي من يدفع' },
+    { id: 'radio', n: 'إذاعة صوت الشعب', aud: 'clergy', reach: 38, line: 'محافظة، تتابع الأخلاق العامة' }
+  ];
+  var ANAME = { youth: 'الشباب', army: 'الجيش', biz: 'التجار', clergy: 'رجال الدين' };
+  function outlets() {
+    if (!S.outlets) {
+      S.outlets = OUTLETS.map(function (o) { return { id: o.id, st: 0, reach: o.reach }; });
+    }
+    return S.outlets;
+  }
+  function outletDef(id) {
+    var d = null;
+    OUTLETS.forEach(function (o) { if (o.id === id) d = o; });
+    return d;
+  }
+  function mediaTick(g6) {
+    var os = outlets();
+    var popD = 0;
+    os.forEach(function (o) {
+      var d = outletDef(o.id);
+      if (!d) return;
+      popD += o.reach * o.st / 2400;
+      S.fac[d.aud] = clamp(S.fac[d.aud] + o.st / 90, 0, 100);
+      o.st = Math.round(clamp(o.st * 0.94, -100, 100));
+      o.reach = clamp(o.reach + (o.st > 40 ? 0.5 : o.st < -40 ? -0.5 : 0), 20, 100);
+    });
+    S.res.popularity = clamp(S.res.popularity + popD, 0, 100);
+    if (Math.abs(popD) > 0.4) {
+      g6.push('الإعلام: ' + (popD > 0 ? '+' : '') + popD.toFixed(1) + ' شعبية هذا الشهر');
+    }
+    return popD;
+  }
+
+  /* ================= 48: ولاء الوزراء والفضائح ================= */
+  var MNAME = { fin: 'وزير المالية', def: 'وزير الدفاع', int: 'وزير الداخلية', frn: 'وزير الخارجية' };
+  function cabTick(g7) {
+    var out = [];
+    if (!S.cab) return out;
+    Object.keys(S.cab).forEach(function (k) {
+      var m = S.cab[k];
+      if (m.loy == null) m.loy = 65;
+      var drift = 0.6;
+      if (S.res.budget < 5) drift -= 1.6;
+      if (S.corrupt > 45) drift -= 0.8;
+      if (Object.keys(S.d.war).length) drift -= 0.7;
+      if (S.res.popularity > 60) drift += 0.6;
+      m.loy = clamp(m.loy + drift + rnd(-1.2, 1.2), 0, 100);
+      if (m.scan > 0) m.scan--;
+      if (!m.scan && S.corrupt > 35 && Math.random() < (S.corrupt - 30) / 700) {
+        m.scan = 4;
+        m.loy = clamp(m.loy - 12, 0, 100);
+        S.res.popularity = clamp(S.res.popularity - 2, 0, 100);
+        out.push('فضيحة في وزارة ' + MNAME[k] + ' — شعبية -2');
+        note('فضيحة وزارية: ' + MNAME[k], 'bad');
+      }
+      if (m.loy < 28 && Math.random() < 0.25) {
+        S.res.popularity = clamp(S.res.popularity - 3, 0, 100);
+        S.unrest = clamp(S.unrest + 2, 0, 100);
+        out.push(MNAME[k] + ' سرّب وثائق — شعبية -3');
+        note('تسريب من ' + MNAME[k], 'bad');
+      }
+      if (m.loy < 12 && Math.random() < 0.3) {
+        m.lv = Math.max(1, m.lv - 1);
+        m.loy = 55;
+        m.tr = (m.tr + 1) % 4;
+        out.push(MNAME[k] + ' استقال — خسرت مستوى');
+        note('استقالة ' + MNAME[k], 'bad');
+      }
+    });
+    out.forEach(function (x) { g7.push(x); });
+    return out;
+  }
+
+  /* ================= 49: انتخابات بالحزب والمقاعد ================= */
+  var PARTIES = [
+    { id: 'rule', n: 'حزب السلطة', c: '#e8c15a' },
+    { id: 'ref', n: 'حزب الإصلاح', c: '#4fb3a4' },
+    { id: 'lab', n: 'حزب العمل', c: '#c0563f' },
+    { id: 'nah', n: 'حزب النهضة', c: '#8f7bd8' }
+  ];
+  function partyName(id) {
+    var n = id;
+    PARTIES.forEach(function (p) { if (p.id === id) n = p.n; });
+    return n;
+  }
+  function parties() {
+    if (!S.parties) S.parties = PARTIES.map(function (p) { return { id: p.id, sup: p.id === 'rule' ? 38 : 20 }; });
+    return S.parties;
+  }
+  function runElection(g6) {
+    parties();
+    var pop = S.res.popularity, opp = S.opp.power;
+    var raw = {
+      rule: Math.max(4, 14 + pop * 0.62 - opp * 0.22),
+      ref: Math.max(3, 9 + opp * 0.55),
+      lab: Math.max(3, 7 + S.ind.unemp * 0.9 + S.unrest * 0.12),
+      nah: Math.max(3, 7 + S.fac.clergy * 0.16)
+    };
+    var tot = 0;
+    Object.keys(raw).forEach(function (k) { tot += raw[k]; });
+    var seats = {}, sum = 0;
+    Object.keys(raw).forEach(function (k) { seats[k] = Math.round(raw[k] / tot * 100); sum += seats[k]; });
+    var lead = Object.keys(seats).sort(function (a, b) { return seats[b] - seats[a]; })[0];
+    seats[lead] += 100 - sum;
+    S.parties.forEach(function (p) { p.sup = seats[p.id] || 0; });
+    S.elec.seats = seats;
+    S.elec.at = S.turn + 48;
+    S.elec.last = { y: S.y };
+    var mine = seats.rule;
+    S.elec.coal = null;
+    S.elec.offer = null;
+    if (mine >= 51) {
+      S.elec.majority = true;
+      S.elec.won = (S.elec.won || 0) + 1;
+      S.res.popularity = clamp(S.res.popularity + 6, 0, 100);
+      S.unrest = clamp(S.unrest - 6, 0, 100);
+      note('أغلبية مطلقة — تفويض جديد', 'good');
+      g6.push('انتخابات: ' + mine + ' مقعداً — أغلبية');
+    } else {
+      S.elec.majority = false;
+      var partner = Object.keys(seats).filter(function (k) { return k !== 'rule'; })
+        .sort(function (a, b) { return seats[b] - seats[a]; })[0];
+      var need = 51 - mine;
+      var cost = Math.round(4 + seats[partner] * 0.35);
+      var price = Math.round(clamp(10 + opp * 0.25 + seats[partner] * 0.3, 8, 45));
+      S.elec.offer = { id: partner, need: need, cost: cost, pop: price };
+      g6.push('انتخابات: ' + mine + ' مقعداً — تحتاج ائتلافاً (' + need + ' مقعداً)');
+      note('لا أغلبية — ائتلاف مطلوب', 'mid');
+    }
+  }
+
   /* ================= 45: تصويت الكتل ================= */
   var ORG_MEMBERS = {
     arab: ['SA', 'AE', 'KW', 'QA', 'JO', 'IQ', 'SY', 'DZ', 'LY', 'SD', 'MA', 'TN', 'OM', 'LB'],
@@ -1721,27 +1899,24 @@ window.G = (function () {
     S.opp.power = clamp(S.opp.power + od, 0, 100);
     S.res.budget -= S.opp.power * 0.012;
     g6.push('المعارضة (' + S.opp.name + ') ' + Math.round(S.opp.power) + '%');
-    /* انتخابات كل 48 شهراً */
+    /* انتخابات كل 48 شهراً — بالحزب والمقاعد (بند 49) */
     if (S.turn >= S.elec.at) {
-      var chance = 0.5 + (S.res.popularity - S.opp.power) / 120 + (S.res.food - 50) / 300;
-      var winE = Math.random() < clamp(chance, 0.08, 0.92);
-      S.elec.at = S.turn + 48;
-      S.elec.last = { win: winE, y: S.y };
-      if (winE) {
-        S.elec.won = (S.elec.won || 0) + 1;
-        S.res.popularity = clamp(S.res.popularity + 6, 0, 100);
-        S.unrest = clamp(S.unrest - 6, 0, 100);
-        note('فزت في الانتخابات — تفويض جديد', 'good');
-        g6.push('انتخابات: فوز بـ' + Math.round(S.res.popularity) + '% شعبية');
-      } else {
+      try { runElection(g6); } catch (eE) { S.elec.at = S.turn + 48; }
+    }
+    if (S.elec && S.elec.offer && !S.elec.coal && S.turn - (S.elec.last ? 0 : 0) > 0) {
+      var of2 = S.elec.offer;
+      if (S.turn >= S.elec.at - 47 + 3) {
+        S.elec.offer = null;
         S.elec.won = 0;
-        S.res.popularity = clamp(S.res.popularity - 12, 0, 100);
-        S.unrest = clamp(S.unrest + 12, 0, 100);
-        S.opp.power = clamp(S.opp.power + 10, 0, 100);
-        note('خسرت الانتخابات — المعارضة تتقدم', 'bad');
-        g6.push('انتخابات: خسارة — الاضطراب يرتفع');
+        S.res.popularity = clamp(S.res.popularity - 10, 0, 100);
+        S.unrest = clamp(S.unrest + 10, 0, 100);
+        S.opp.power = clamp(S.opp.power + 8, 0, 100);
+        note('فشل تشكيل الحكومة — معارضة أقوى', 'bad');
+        g6.push('لم يُشكَّل ائتلاف — خسارة سياسية');
       }
     }
+    try { mediaTick(g6); } catch (eM) {}
+    try { cabTick(g7); } catch (eB) {}
     /* مظاهرات */
     if (S.unrest > 55 && Math.random() < (S.unrest - 45) / 120) {
       var pl = Math.round(3 + S.opp.power * 0.06);
@@ -1916,6 +2091,8 @@ window.G = (function () {
     strength: strength, flag: flag, clamp: clamp, BUILD: BUILD, MINP: MINP, TRAITS: TRAITS,
     ACHS: ACHS, CRISES: CRISES, OPPTR: OPPTR, DECS: DECS, TECHS: TECHS, INFRA: INFRA, ERAS: ERAS, GOALS: GOALS,
     TEMPER: TEMPER, MAJORS: MAJORS, leaderOf: leaderOf, GOODS: D.GOODS,
-    ORG_MEMBERS: ORG_MEMBERS, orgMembers: orgMembers, openVote: openVote, voteTally: voteTally, GDEM: GDEM
+    ORG_MEMBERS: ORG_MEMBERS, orgMembers: orgMembers, openVote: openVote, voteTally: voteTally, GDEM: GDEM,
+    OUTLETS: OUTLETS, outlets: outlets, outletDef: outletDef, ANAME: ANAME, MNAME: MNAME,
+    PARTIES: PARTIES, parties: parties
   };
 })();
