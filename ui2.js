@@ -1380,7 +1380,7 @@ window.UI = (function () {
       '<div class="bar"><i class="gold" style="width:' + Math.round(era / (eras.length - 1) * 100) + '%"></i></div>' +
       '<div class="s">' + eras.map(function (e, i) { return (i === era ? '★ ' : '') + e.n; }).join(' • ') + '</div></div>' +
       '<div class="box"><h4>' + ico('star') + ' الترتيب العالمي</h4><div class="big">#' + (S.rank || 0) + '</div>' +
-      '<div class="s">من ' + (Object.keys(S.rel).length + 1) + ' دولة — يُحسب من الاقتصاد والصناعة والجيش والهيبة</div></div></div>';
+      '<div class="s">من ' + (S.rankN || Object.keys(S.rel).length + 1) + ' دولة — يُحسب من الاقتصاد والصناعة والجيش والهيبة</div></div></div>';
     body += '<div class="box" style="margin-top:10px"><h4>أقوى الدول</h4><div class="s">' +
       (S.rankTop || []).map(function (r, i) {
         return (i + 1) + '. ' + G.nameOf(r.i) + ' — ' + r.s;
