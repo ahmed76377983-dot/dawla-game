@@ -186,7 +186,10 @@ window.UI = (function () {
     function infoFor(iso) {
       var c = G.stats ? G.stats(iso) : (D.C[iso] || {});
       var st = (G.state() && G.state().me === iso) ? null : null;
-      return '<b>' + G.nameOf(iso) + '</b> · سكان ' + Math.round(c.pop) + ' مليون · جيش ' + Math.round(c.army) + ' ألف · ميزانية ' + Math.round(c.budget) + ' مليار';
+      var tk = G.traitOf ? G.traitOf(iso) : null;
+      var tr = tk && G.TRAITS ? G.TRAITS[tk] : null;
+      return '<b>' + G.nameOf(iso) + '</b> · سكان ' + Math.round(c.pop) + ' مليون · جيش ' + Math.round(c.army) + ' ألف · ميزانية ' + Math.round(c.budget) + ' مليار' +
+        (tr ? '<br><span class="m">سمة وطنية: ' + tr.n + ' — ' + tr.d + '</span>' : '');
     }
     function shield(iso) {
       var on = iso === sel;
@@ -241,7 +244,9 @@ window.UI = (function () {
       '<div class="resi">' + ico('heart', 'heart') + '<span id="v-pop">0</span><span class="delta" id="d-pop"></span></div>' +
       '<div class="resi">' + ico('star', 'star') + '<span id="v-orders">3/3</span></div>' +
       '</div>';
-    h += '<div class="topright-btns"><button class="tb" data-panel="stats">' + ico('coin') + '</button>' +
+    h += '<div class="topright-btns"><button class="tb" data-panel="inbox" id="btn-inbox" style="position:relative">' + ico('news') +
+      '<span id="ibx-n" style="display:none;position:absolute;top:-4px;left:-4px;min-width:16px;height:16px;border-radius:8px;background:#b03a2e;color:#fff;font-size:11px;font-weight:800;align-items:center;justify-content:center;padding:0 4px"></span></button>' +
+      '<button class="tb" data-panel="stats">' + ico('coin') + '</button>' +
       '<button class="tb blue" id="btn-help">' + ico('info') + '</button></div>';
     h += '<div class="cflag" style="background-image:url(' + G.flag(G.state().me) + ')"></div>';
     h += '<div class="stats">' +
@@ -1063,6 +1068,8 @@ window.UI = (function () {
       '<div class="s">' + (rt >= 95 ? 'قوية: الواردات أرخص والصادرات أغلى.' : (rt >= 75 ? 'متوسطة: ضغط بسيط على الأسعار.' : 'ضعيفة: الصادرات تنشط والتضخم يرتفع.')) +
       ' التضخم الحالي ' + Math.round(S.ind.infl) + '%.</div>' +
       (rt > 55 ? '<div style="margin-top:8px"><button class="b" data-a="devalue">خفض العملة (+6 مليار)</button></div>' : '<div class="s">لا مجال لمزيد من الخفض</div>') +
+      '<div style="margin-top:8px"><button class="b ghost" data-a="print">طبع ٨ مليارات (فاتورة بعد سنة)</button>' +
+      ((S.prints && S.prints.length) ? '<span class="s"> فواتير معلّقة: ' + S.prints.length + '</span>' : '') + '</div>' +
       '</div>';
     body += '<div class="hint">الأسعار تتغيّر كل شهر. الشراء والبيع لا يكلّفان نقاط أوامر.</div>';
     body += '<div class="grid3">';
@@ -1187,11 +1194,14 @@ window.UI = (function () {
   };
 
   PANELS.stats = function () {
+    var S0t = G.state();
+    var trK = S0t.trait, trT = (G.TRAITS || {})[trK];
     var S = G.state();
     var m = S.min;
     var income = 4.0 + S.res.industry * 0.055 + m.trade * 0.9 + m.taxes * 1.3 - m.laws * 0.6 - Object.keys(S.d.embargo).length * 1.6;
     var expense = S.res.army * 0.0055 + 1.6 + (Object.keys(m).reduce(function (a, k) { return a + m[k]; }, 0) - 8) * 0.25 + Object.keys(S.d.war).length * 2.2;
-    var body = '<div class="grid3">' +
+    var body = (trT ? '<div class="box"><h4>' + ico('flag') + ' سمة وطنية: ' + trT.n + '</h4><div class="s">' + trT.d + '</div></div>' : '') +
+      '<div class="grid3">' +
       '<div class="box"><h4>الميزانية</h4><div class="big">' + fmtB(S.res.budget) + '</div><div class="s">دخل ' + income.toFixed(1) + ' • مصروف ' + expense.toFixed(1) + '</div></div>' +
       '<div class="box"><h4>الغذاء</h4><div class="big">' + num(S.res.food) + '</div><div class="s">إنتاج ' + (1.4 + m.production * 0.8).toFixed(1) + ' / استهلاك ' + (1.5 + S.pop / 120).toFixed(1) + '</div></div>' +
       '<div class="box"><h4>الطاقة</h4><div class="big">' + num(S.res.energy) + '</div><div class="s">إنتاج ' + (1.2 + m.infra * 0.6).toFixed(1) + '</div></div>' +
@@ -1224,7 +1234,19 @@ window.UI = (function () {
   };
 
   PANELS.pop = function () {
+    var S0 = G.state();
     var body = '<div class="hint">الشعبية تتحكم في استقرار الحكم. كل إجراء يكلّف نقطة أمر.</div>';
+    if (S0.protest) {
+      var pd = (G.demandOf ? G.demandOf(S0.protest.k) : null) || { n: 'مطلب شعبي', c: 8, d: '' };
+      var sev = S0.protest.sev || 1;
+      body += '<div class="evt"><div class="h">موجة احتجاجات: ' + pd.n + '</div>' +
+        '<div class="d">شدّة ' + sev + ' من ٣ • ' + (S0.protest.left || 0) + ' شهر متبقٍ. ' +
+        'الاستجابة تكلّف ' + pd.c + ' مليار، والتجاهل يرفع الاضطراب، والفضّ يهدئ الشارع ويغضب الناس.</div>' +
+        '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' +
+        '<button class="b" data-a="pmeet">استجب (' + pd.c + 'B)</button>' +
+        '<button class="b ghost" data-a="pignore">تجاهل</button>' +
+        '<button class="b ghost" data-a="pcrack">افضض</button></div></div>';
+    }
     var items = [
       ['speech', 'smile', 'خطاب للشعب', 'كلمة متلفزة في وقت الذروة', '2B • شعبية +3'],
       ['media', 'news', 'حملة إعلامية', 'إعلانات في التلفزيون والصحف', '6B • شعبية +6'],
@@ -1252,8 +1274,12 @@ window.UI = (function () {
     list.forEach(function (iso) {
       if (iso === G.state().me) return;
       var on = !!S.d.embargo[iso];
+      var ts = G.tsancOf(iso);
       body += '<div class="row"><img class="fg" src="' + G.flag(iso) + '">' +
-        '<div><div class="nm">' + G.nameOf(iso) + '</div><div class="m">العلاقة ' + num(G.rel(iso)) + '</div></div>' +
+        '<div><div class="nm">' + G.nameOf(iso) + '</div><div class="m">العلاقة ' + num(G.rel(iso)) + (ts ? ' • عقوبات ' + G.TSEC[ts] : '') + '</div></div>' +
+        '<div class="sp">' + ['energy', 'industry', 'food'].map(function (k) {
+          return '<button class="b' + (ts === k ? '' : ' ghost') + '" data-a="tsanction" data-iso="' + iso + '" data-g="' + k + '">' + G.TSEC[k] + '</button>';
+        }).join('') + '</div>' +
         relBar(G.rel(iso)) +
         '<div class="sp">' + (on ? '<span class="tag bad">محظور</span>' : '') +
         '<button class="b ' + (on ? 'on' : '') + '" data-a="embargo" data-iso="' + iso + '">' + (on ? 'رفع الحظر' : 'فرض حظر') + '</button>' +
@@ -1315,6 +1341,7 @@ window.UI = (function () {
   };
 
   PANELS.menu = function () {
+    var S = G.state();
     var body = '<div class="grid2">' +
       '<div class="box"><h4>لعبة جديدة</h4><div class="s">تبدأ من يناير 2027 وتمسح الحفظ الحالي.</div>' +
       '<div style="margin-top:8px"><button class="b danger" data-a="newgame">ابدأ من جديد</button></div></div>' +
@@ -1323,6 +1350,62 @@ window.UI = (function () {
       '<div class="box"><h4>الأزرار</h4><div class="s">زر المعلومات في الأعلى يظهر أسماء الأزرار على الخريطة.</div></div>' +
       '<div class="box"><h4>الجيش</h4><div class="s">وحدات وتدريب وإمداد.</div>' +
       '<div style="margin-top:8px"><button class="b" data-panel="army">افتح الجيش</button></div></div>' +
+      '<div class="box"><h4>النظام السياسي</h4><div class="s">' +
+        (function () {
+          var cur = null;
+          (G.IDEOS || []).forEach(function (x) { if (x.k === S.ideo) cur = x; });
+          return cur ? cur.n + ' • ' + cur.pw : 'لم يُحدد بعد — اختر مساراً يحدد قوتك ومخاطرك.';
+        })() + '</div>' +
+      '<div style="margin-top:8px"><button class="b" data-panel="ideo">افتح المسار</button></div></div>' +
+      '<div class="box"><h4>الاستفتاء</h4><div class="s">' +
+        (S.ref && S.ref.cool > 0 ? 'لا استفتاء قبل ' + S.ref.cool + ' شهر.' : 'استفتاء يحسم سياسة خلافية: نجاح يمنحها شرعية، ورفض يوقفها.') +
+        '</div><div style="margin-top:8px"><button class="b" data-panel="ref">افتح الاستفتاء</button></div></div>' +
+      '<div class="box"><h4>المؤتمر الصحفي</h4><div class="s">ثلاثة أسئلة وثلاثة أجوبة، كل جواب يحرك فئة مختلفة.</div>' +
+      '<div style="margin-top:8px"><button class="b" data-panel="press">افتح المؤتمر</button></div></div>' +
+      '<div class="box"><h4>زيارات الدولة</h4><div class="s">صورة مشتركة مع رئيس، واتفاق توقّعه في نهاية الزيارة.</div>' +
+      '<div style="margin-top:8px"><button class="b" data-panel="visit">افتح الزيارات</button></div></div>' +
+      '<div class="box"><h4>تقويم العالم</h4><div class="s">أحداث عالمية من ٢٠٢٧ إلى ٢٠٤٠ تحرك الأسعار والعلاقات.</div>' +
+      '<div style="margin-top:8px"><button class="b" data-panel="world">افتح التقويم</button></div></div>' +
+      '<div class="box"><h4>السلع والعقود</h4><div class="s">النفط والقمح والسلع تتحرك في دورات، وتستطيع المراهنة عليها.</div>' +
+      '<div style="margin-top:8px"><button class="b" data-panel="commod">افتح السلع</button></div></div>' +
+      '<div class="box"><h4>الأزمات الجارية</h4><div class="s">' +
+        (function () {
+          var n = (S.inc ? 1 : 0) + (S.call ? 1 : 0) + (S.refg ? 1 : 0);
+          return n ? n + ' ملف مفتوح: حدود، حلف، نزوح، عقوبات.' : 'لا أزمات مفتوحة الآن.';
+        })() + '</div>' +
+      '<div style="margin-top:8px"><button class="b" data-panel="crisis">افتح الأزمات</button></div></div>' +
+      (S.refg ? '<div class="box"><h4>أزمة نزوح</h4><div class="s">' + S.refg.n + ' ألف نازح من حرب مجاورة. كلفة شهرية واضطراب حتى تُحل.</div>' +
+        '<div style="margin-top:8px"><button class="b" data-panel="refg">افتح الملف</button></div></div>' : '') +
+      '<div class="box"><h4>المعاهدات</h4><div class="s">كل معاهدة ٢٤ شهراً، والتجديد أغلى في كل مرة.</div>' +
+      (function () {
+        var tr = S.treaty || {}, ks = Object.keys(tr);
+        var h = ks.length ? ks.map(function (k) {
+          return '<div class="row"><div><div class="nm">' + G.nameOf(k) + '</div>' +
+            '<div class="m">' + G.TNAME[tr[k].kind] + ' • متبقٍ ' + tr[k].left + ' شهر • تجديد ' + G.treatyCost(k) + ' مليار</div></div>' +
+            '<div class="sp"><button class="b" data-a="renew" data-iso="' + k + '">تجديد</button></div></div>';
+        }).join('') : '<div class="s">لا معاهدات قائمة</div>';
+        var free = Object.keys(S.rel || {}).filter(function (k) { return k !== S.me && !tr[k]; })
+          .sort(function (a, b) { return G.rel(b) - G.rel(a); }).slice(0, 3);
+        h += '<div class="sp" style="margin-top:6px">' + free.map(function (k) {
+          return '<button class="b ghost" data-a="treaty" data-iso="' + k + '" data-g="trade">تجارية مع ' + G.nameOf(k) + '</button>';
+        }).join('') + '</div>';
+        return h;
+      })() + '</div>' +
+      '<div class="box"><h4>المشاريع الكبرى</h4><div class="s">مراحل متعددة، وكل مرحلة قد تتجاوز كلفتها.</div>' +
+      G.PROJ.map(function (p) {
+        var cur = (S.proj || {})[p.id];
+        if (!cur) {
+          return '<div class="row"><div><div class="nm">' + p.n + '</div><div class="m">' + p.st + ' مراحل • ' + p.c + ' مليار</div></div>' +
+            '<div class="sp"><button class="b" data-a="projstart" data-g="' + p.id + '">ابدأ</button></div></div>';
+        }
+        return '<div class="row"><div><div class="nm">' + p.n + '</div>' +
+          '<div class="m">المرحلة ' + cur.stage + ' من ' + p.st + (cur.over ? ' • تجاوز ' + Math.round(cur.over * 100) + '%' : '') + '</div></div>' +
+          '<div class="sp"><button class="b" data-a="projfund" data-g="' + p.id + '">' + G.projStageCost(p.id) + ' مليار</button></div></div>';
+      }).join('') + '</div>' +
+      '<div class="box"><h4>المالية العامة</h4><div class="s">سندات قائمة ' + G.bondTotal() + ' مليار • صندوق الثروة ' + G.fundBal().toFixed(1) + ' مليار</div>' +
+      '<div style="margin-top:8px"><button class="b" data-a="bondissue">إصدار سندات (٢٠ مليار)</button>' +
+      '<button class="b ghost" data-a="fundput">إيداع ١٠ في الصندوق</button>' +
+      '<button class="b ghost" data-a="fundtake">سحب ١٠ من الصندوق</button></div></div>' +
       '<div class="box"><h4>الاستخبارات</h4><div class="s">تجسس وتخريب وإثارة.</div>' +
       '<div style="margin-top:8px"><button class="b" data-panel="intel">افتح الاستخبارات</button></div></div>' +
       '<div class="box"><h4>البرنامج النووي</h4><div class="s">مفاعل وتجربة وردع.</div>' +
@@ -1348,6 +1431,16 @@ window.UI = (function () {
       '<div style="margin-top:8px"><button class="b" data-panel="tech">افتح البحث</button></div></div>' +
       '<div class="box"><h4>المسار والترتيب</h4><div class="s">عصور وأهداف وترتيب عالمي.</div>' +
       '<div style="margin-top:8px"><button class="b" data-panel="rank">افتح المسار</button></div></div>' +
+      '<div class="box"><h4>المناطق</h4><div class="s">الشعبية حسب الإقليم، والسخط، ومطالب الحكم الذاتي.</div>' +
+      '<div style="margin-top:8px"><button class="b" data-panel="regions">افتح المناطق</button></div></div>' +
+      '<div class="box"><h4>البريد الوارد</h4><div class="s">كل تنبيه محفوظ بترتيب أولويته — لا يضيع شيء في رسالة عابرة.</div>' +
+      '<div style="margin-top:8px"><button class="b" data-panel="inbox">افتح الوارد</button></div></div>' +
+      '<div class="box"><h4>خانات الحفظ</h4><div class="s">ثلاث خانات مع صورة صغيرة وشهر — بدل حفظ واحد يتجدد.</div>' +
+      '<div style="margin-top:8px"><button class="b" data-panel="saves">افتح الخانات</button></div></div>' +
+      '<div class="box"><h4>المقارنة</h4><div class="s">دولتك إلى جانب أي دولة أخرى في كل مؤشر.</div>' +
+      '<div style="margin-top:8px"><button class="b" data-panel="compare">افتح المقارنة</button></div></div>' +
+      '<div class="box"><h4>تقرير الحكم</h4><div class="s">بطاقة تقييم وإرث ونهاية الحقبة.</div>' +
+      '<div style="margin-top:8px"><button class="b" data-panel="legacy">افتح التقرير</button></div></div>' +
       '<div class="box"><h4>القرارات</h4><div class="s">قرارات رئاسية معلّقة.</div>' +
       '<div style="margin-top:8px"><button class="b" data-panel="decisions">افتح القرارات</button></div></div>' +
       '<div class="box"><h4>الإعلام</h4><div class="s">حملات وسيطرة على الصحافة.</div>' +
@@ -1412,6 +1505,18 @@ window.UI = (function () {
       '<div class="big">' + mAvg + '%</div>' +
       '<div class="s">مشاة ' + Math.round(mor.inf) + '% • مدرعات ' + Math.round(mor.arm) + '% • طيران ' + Math.round(mor.air) + '% • بحرية ' + Math.round(mor.navy) + '%</div>' +
       '<div class="s">إمداد كافٍ يرفع الروح شهرياً، ونقصه يهبط بها. الروح تدخل في حساب القوة.</div></div>';
+    var cp = S.coup || { risk: 0, warn: 0 };
+    var cpr = Math.round(cp.risk || 0);
+    body += '<div class="box" style="margin-top:10px"><h4>' + ico('warn') + ' خطر الانقلاب</h4>' +
+      '<div class="big">' + cpr + '%</div>' +
+      '<div class="bar"><i class="' + (cpr > 55 ? 'bad' : '') + '" style="width:' + cpr + '%"></i></div>' +
+      (cpr >= 55 ? '<div class="evt" style="margin-top:8px"><div class="h">تحذير</div><div class="d">تحركات في الوحدات وضباط غير راضين. عالج الأمر قبل أن يتحركوا.</div></div>' :
+        cpr >= 30 ? '<div class="s">مؤشرات أولى: ضباط غير راضين. الروح والاضطراب والشعبية تحدد الاتجاه.</div>' :
+        '<div class="s">الجيش مستقر. الخطر يرتفع إذا هبطت الروح أو زاد الاضطراب أو هبطت الشعبية.</div>') +
+      '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">' +
+      '<button class="b" data-a="couppay">مكافآت (12B)</button>' +
+      '<button class="b ghost" data-a="coupmeet">اجتماع (4B)</button>' +
+      '<button class="b ghost" data-a="couppurge">تصفية</button></div></div>';
     if (S.civil) {
       body += '<div class="evt"><div class="h">حرب أهلية</div><div class="d">الجيش منقسم والسخط مرتفع، والدخل انخفض 30%. مصالحة وطنية تكلّف 20 مليار.</div>' +
         '<div style="margin-top:8px"><button class="b" data-a="reconcile">مصالحة وطنية (20B)</button></div></div>';
@@ -1730,10 +1835,12 @@ window.UI = (function () {
         '<div class="mhead"><span class="mframe">' + (c.nm || 'وزير').charAt(0) + '</span>' +
         '<span class="big">' + (c.nm || 'وزير') + '</span></div>' +
         '<div class="s">المستوى ' + c.lv + ' • ' + G.TRAITS[c.tr] + '</div>' +
-        '<div class="s">الولاء ' + Math.round(c.loy) + '%' + (c.scan ? ' • <b style="color:#9c3b22">فضيحة مفتوحة</b>' : '') + '</div>' +
-        '<div class="bar"><i class="' + (c.loy < 45 ? 'bad' : '') + '" style="width:' + Math.round(c.loy) + '%"></i></div>' +
+        '<div class="s">الولاء ' + Math.round(c.loy) + '% • الكفاءة ' + Math.round(G.minEff(k) * 100) + '%' +
+        (c.scan ? ' • <b style="color:#9c3b22">فضيحة مفتوحة</b>' : '') + '</div>' +
+        '<div class="bar"><i class="' + (G.minEff(k) < 0.6 ? 'bad' : '') + '" style="width:' + Math.round(G.minEff(k) / 1.4 * 100) + '%"></i></div>' +
         '<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">' + (c.lv >= 4 ? '<span class="m">أعلى مستوى</span>' :
           '<button class="b" data-a="hire" data-iso="' + k + '">ترقية (' + (9 + c.lv * 7) + 'B)</button>') +
+        '<button class="b ghost" data-a="reshuffle" data-iso="' + k + '">تعديل وزاري (6B)</button>' +
         '<button class="b ghost" data-a="sack" data-iso="' + k + '">أقالة</button></div></div>';
     });
     body += '</div>';
@@ -2127,7 +2234,359 @@ window.UI = (function () {
         '</div></div>';
     });
     body += '</div>';
+    var advu = G.ADVU || [], bldg = G.BLDG || [];
+    body += '<div class="box" style="margin-top:10px"><h4>' + ico('factory') + ' منشآت تفتحها التقنية</h4>';
+    bldg.forEach(function (b) {
+      var open = tc.done.indexOf(b.tech) >= 0, built = S.bld && S.bld[b.k];
+      body += '<div class="row"><div style="min-width:0"><div class="nm">' + b.n + '</div>' +
+        '<div class="m">' + b.d + '</div></div>' +
+        '<div class="sp">' + (built ? '<span class="tag mid">قائمة</span>' :
+          '<button class="b' + (open ? '' : ' ghost') + '" data-a="bldg" data-iso="' + b.k + '">' +
+          (open ? 'ابنِ (' + b.c + 'B)' : 'مقفلة') + '</button>') + '</div></div>';
+    });
+    body += '</div><div class="box" style="margin-top:10px"><h4>' + ico('sword') + ' وحدات تفتحها التقنية</h4>';
+    advu.forEach(function (u) {
+      var open = tc.done.indexOf(u.tech) >= 0, n = (S.adv && S.adv[u.k]) || 0;
+      body += '<div class="row"><div style="min-width:0"><div class="nm">' + u.n + '</div>' +
+        '<div class="m">' + u.d + (n ? ' • عندك ' + n : '') + '</div></div>' +
+        '<div class="sp"><button class="b' + (open ? '' : ' ghost') + '" data-a="advunit" data-iso="' + u.k + '">' +
+        (open ? 'شكّل (' + u.c + 'B)' : 'مقفلة') + '</button></div></div>';
+    });
+    body += '</div>';
     sheet('شجرة البحث', 'تقنية تفتح تقنية', body);
+  };
+
+  PANELS.crisis = function () {
+    var S = G.state();
+    var body = '';
+    if (S.inc) {
+      var st = S.inc.step || 1;
+      body += '<div class="evt"><div class="h">حادثة حدودية مع ' + G.nameOf(S.inc.iso) + ' — مرحلة ' + st + ' من ٣</div>' +
+        '<div class="d">كل تصعيد يرفع التوتر ويقرب الاشتباك. التهدئة تكلّف شعبية صغيرة وتعيد العلاقات.</div>' +
+        '<div style="display:flex;gap:8px;margin-top:8px"><button class="b" data-a="incde">هدّئ</button>' +
+        '<button class="b ghost" data-a="incpush">صعّد</button></div></div>';
+    }
+    if (S.call) {
+      body += '<div class="evt"><div class="h">نداء حلف: ' + G.nameOf(S.call.iso) + '</div>' +
+        '<div class="d">الحليف يطلب منك الوقوف معه ضد ' + G.nameOf(S.call.target) + '. الرفض يكلّف العلاقات وقد يفقدك الحلف.</div>' +
+        '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' +
+        '<button class="b" data-a="calljoin">انضم للحرب</button>' +
+        '<button class="b ghost" data-a="callsend">دعم مادي (6B)</button>' +
+        '<button class="b ghost" data-a="callrefuse">ارفض</button></div></div>';
+    }
+    if (S.refg) {
+      body += '<div class="evt"><div class="h">نزوح: ' + S.refg.n + ' ألف</div>' +
+        '<div class="d">ملف مفتوح يكلّف ميزانية واضطراباً شهرياً.</div>' +
+        '<div style="margin-top:8px"><button class="b" data-panel="refg">افتح ملف النزوح</button></div></div>';
+    }
+    if (S.trial) {
+      body += '<div class="evt"><div class="h">ملف فساد: ' + S.trial.nm + '</div>' +
+        '<div class="d">' + S.trial.ch + ' • قوة الملف ' + S.trial.ev + ' من ٣ • المحاكم مستوى ' + ((S.courts && S.courts.lvl) || 1) +
+        '. الإدانة تعتمد على المحاكم وقوة الملف وسجل حكومتك.</div>' +
+        '<div style="display:flex;gap:8px;margin-top:8px"><button class="b" data-a="trialgo">أحل للمحاكمة</button>' +
+        '<button class="b ghost" data-a="trialshelve">احفظ الملف</button></div></div>';
+    }
+    body += '<div class="box" style="margin-top:10px"><h4>' + ico('law') + ' العفو العام</h4>' +
+      '<div class="s">' + ((S.amnestyCool || 0) > 0 ? 'لا عفو جديد قبل ' + S.amnestyCool + ' شهر.' : 'عفو يهدئ الشارع (شعبية +4 واضطراب -6) لكنه يكلّف الأجهزة الأمنية (أمن -5).') + '</div>' +
+      '<div style="margin-top:8px"><button class="b' + ((S.amnestyCool || 0) > 0 ? ' ghost' : '') + '" data-a="amnesty">أعلن عفواً</button></div></div>';
+    if (S.regEvent) {
+      var rge = null;
+      (G.regList() || []).forEach(function (x) { if (x.k === S.regEvent.k) rge = x; });
+      body += '<div class="evt"><div class="h">مطالب حكم ذاتي — ' + (rge ? rge.n : '') + '</div>' +
+        '<div class="d">الإقليم يطالب بصلاحيات أوسع. الاتفاق يهدّئه ويقيد يدك، والضبط يخفض السخط ويسحب من الحريات، والرفض يزيد السخط.</div>' +
+        '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' +
+        '<button class="b" data-a="regdeal">اتفاق (12B)</button>' +
+        '<button class="b ghost" data-a="regcrack">ضبط (7B)</button>' +
+        '<button class="b ghost" data-a="regrefuse">رفض</button></div></div>';
+    }
+    if (S.secess) {
+      var scn = G.regName(S.secess.k);
+      body += '<div class="evt" style="border-color:rgba(156,59,34,.55)"><div class="h">أزمة انفصال — ' + scn + '</div>' +
+        '<div class="d">الإقليم يعلن رغبته في الانفصال. القوة تكلّف الجيش والسمعة، والتسوية تكلّف المال والصلاحيات، والقبول يخسر الإقليم. إن لم تحسم الأمر خلال ثلاثة أشهر ينفصل.</div>' +
+        '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' +
+        '<button class="b" data-a="secforce">فرض السيطرة</button>' +
+        '<button class="b" data-a="secdeal">تسوية (20B)</button>' +
+        '<button class="b ghost" data-a="secallow">قبول الانفصال</button></div></div>';
+    }
+    if (S.terr) {
+      body += '<div class="evt"><div class="h">حادث أمني</div>' +
+        '<div class="d">الرد الأمني المشدد يرفع الأمن ويقلص الحريات، وحماية الحريات ترفع الشعبية وتخفض الأمن.</div>' +
+        '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' +
+        '<button class="b" data-a="terrsec">إجراءات مشددة</button>' +
+        '<button class="b ghost" data-a="terrlib">حماية الحريات</button></div></div>';
+    }
+    if (S.leak) {
+      body += '<div class="evt"><div class="h">تسريب: ' + S.leak.n + '</div>' +
+        '<div class="d">قرار ظننته سرياً صار على كل شاشة. الاعتراف يكلّف قليلاً ويكسب احتراماً، والنفي يكلّف أقل الآن وأكثر لاحقاً.</div>' +
+        '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' +
+        '<button class="b" data-a="leakack">اعترف</button>' +
+        '<button class="b ghost" data-a="leakdeny">انفِ</button></div></div>';
+    }
+    if (S.epi) {
+      body += '<div class="evt"><div class="h">وباء — ' + (S.epi.lock ? 'إغلاق عام' : 'حياة طبيعية') + '</div>' +
+        '<div class="d">الوباء يقلل السكان ويستهلك الميزانية. الإغلاق يحتويه أسرع لكنه يغضب الناس ويبطئ الصناعة، وترك الحياة طبيعية يطيل الأزمة.</div>' +
+        '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' +
+        '<button class="b" data-a="epilock">أغلق</button>' +
+        '<button class="b ghost" data-a="epiopen">اترك الحياة طبيعية</button></div></div>';
+    }
+    if ((S.drain || 0) > 0) {
+      body += '<div class="evt"><div class="h">هجرة كفاءات — ' + S.drain + '</div>' +
+        '<div class="d">الاقتصاد الضعيف يدفع الكفاءات للخروج، والبحث والصناعة يتأثران. برنامج استعادة يكلّف 10 مليار.</div>' +
+        '<div style="margin-top:8px"><button class="b" data-a="drainback">استعد الكفاءات (10B)</button></div></div>';
+    }
+    if (S.short) {
+      body += '<div class="evt"><div class="h">نقص: ' + (S.short.k === 'food' ? 'طوابير الخبز' : 'طوابير الوقود') + '</div>' +
+        '<div class="d">كل شهر بلا حل يرفع الاضطراب ويهبط بالشعبية. الاستيراد العاجل يحل الآن ويرفع السعر لاحقاً، والتقنين بلا كلفة مالية لكنه يغضب الناس.</div>' +
+        '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' +
+        '<button class="b" data-a="shortfix">استيراد عاجل (8B)</button>' +
+        '<button class="b ghost" data-a="shortration">تقنين</button></div></div>';
+    }
+    if (S.outage) {
+      body += '<div class="evt"><div class="h">انقطاعات ' + (S.outage.k === 'power' ? 'كهرباء' : 'مياه') + ' — ' + (S.outage.months || 0) + ' شهر</div>' +
+        '<div class="d">البنية التحتية متأخرة عن الطلب. الإصلاح العاجل يرفع مستوى الشبكة ويوقف الانقطاع.</div>' +
+        '<div style="margin-top:8px"><button class="b" data-a="outfix">إصلاح عاجل (10B)</button></div></div>';
+    }
+    body += '<div class="box" style="margin-top:10px"><h4>' + ico('globe') + ' السياحة والقوة الناعمة</h4>' +
+      '<div class="big">' + Math.round((S.tour && S.tour.soft) || 10) + '%</div>' +
+      '<div class="s">قطاع سياحي مستوى ' + ((S.tour && S.tour.lvl) || 0) + ' • العائد يزيد مع الاستقرار، والقوة الناعمة تنمو مع الهدوء وتنقص مع الاضطراب.</div>' +
+      '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' +
+      '<button class="b" data-a="tourinv">استثمار سياحي (8B)</button>' +
+      '<button class="b ghost" data-a="hostev">استضافة حدث (15B)</button></div></div>';
+    body += '<div class="box" style="margin-top:10px"><h4>' + ico('star') + ' البرنامج الفضائي</h4>' +
+      '<div class="big">' + ((S.space && S.space.stage) || 0) + '</div>' +
+      '<div class="s">المرحلة ' + ((S.space && S.space.stage) || 0) + ' من ٣ • ' + (((S.space && S.space.stage) >= 3) ? 'الأقمار الصناعية مكتملة: معلومات استخبارية أفضل وهيبة دائمة.' : 'كل مرحلة ترفع الهيبة والقوة الناعمة، والمرحلة الثالثة تفتح الأقمار.') + '</div>' +
+      '<div style="margin-top:8px"><button class="b' + (((S.space && S.space.stage) >= 3) ? ' ghost' : '') + '" data-a="spacestage">' +
+      (((S.space && S.space.stage) >= 3) ? 'مكتمل' : 'المرحلة التالية (' + [20, 35, 55][(S.space && S.space.stage) || 0] + 'B)') + '</button></div></div>';
+    body += '<div class="box" style="margin-top:10px"><h4>' + ico('shield') + ' الدفاع السيبراني</h4>' +
+      '<div class="big">' + ((S.cyber && S.cyber.def) || 1) + '</div>' +
+      '<div class="s">المستوى ' + ((S.cyber && S.cyber.def) || 1) + ' من ٥ • كل مستوى يقلل احتمال الاختراق. اختراقات حتى الآن: ' + ((S.cyber && S.cyber.hit) || 0) + '</div>' +
+      '<div style="margin-top:8px"><button class="b" data-a="cyberdef">رفع المستوى (6B)</button></div></div>';
+    body += '<div class="box" style="margin-top:10px"><h4>' + ico('book') + ' التعليم والقراءة</h4>' +
+      '<div class="big">' + Math.round((S.edu && S.edu.lit) || 55) + '%</div>' +
+      '<div class="s">القراءة ترفع نقاط البحث ونمو الصناعة، والأثر يتراكم ببطء. استثماراتك: ' + ((S.edu && S.edu.inv) || 0) + '</div>' +
+      '<div style="margin-top:8px"><button class="b" data-a="eduvest">استثمار في التعليم (8B)</button></div></div>';
+    body += '<div class="box" style="margin-top:10px"><h4>' + ico('globe') + ' التكتلات الإقليمية</h4>' +
+      '<div class="s">عضوية برسوم شهرية ومزايا فعلية: تجارة، بحث، دفاع متبادل.</div>' +
+      (G.BLOCS || []).map(function (b) {
+        var inn = S.blocs && S.blocs[b.k];
+        return '<div class="row"><div style="min-width:0"><div class="nm">' + b.n + '</div>' +
+          '<div class="m">' + b.d + ' • رسوم ' + b.fee + 'B شهرياً</div></div>' +
+          '<div class="sp">' + (inn ? '<span class="tag mid">عضو</span>' : '') +
+          '<button class="b' + (inn ? ' ghost' : '') + '" data-a="' + (inn ? 'blocleave' : 'blocjoin') + '" data-iso="' + b.k + '">' +
+          (inn ? 'انسحاب' : 'انضم') + '</button></div></div>';
+      }).join('') + '</div>';
+    var sc = S.sanc || { mode: null, risk: 0 };
+    body += '<div class="box" style="margin-top:10px"><h4>' + ico('scale') + ' سياسة العقوبات</h4>' +
+      '<div class="s">مستوى العقوبات الحالي ' + Math.round(S.sanction || 0) + ' • السياسة: ' +
+      (sc.mode === 'comply' ? 'امتثال كامل' : sc.mode === 'relief' ? 'طلب إعفاء إنساني' : sc.mode === 'detour' ? 'التفاف تجاري' : 'غير محددة') +
+      (sc.mode === 'detour' ? ' • خطر الكشف ' + Math.round(sc.risk || 0) + '%' : '') + '</div>' +
+      '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' +
+      '<button class="b" data-a="sancmode" data-iso="comply">امتثال كامل</button>' +
+      '<button class="b ghost" data-a="sancmode" data-iso="relief">إعفاء إنساني</button>' +
+      '<button class="b ghost" data-a="sancmode" data-iso="detour">التفاف تجاري</button></div></div>';
+    body += '<div class="box" style="margin-top:10px"><h4>' + ico('coin') + ' السوق السوداء</h4>' +
+      '<div class="s">حجمها الحالي ' + Math.round(S.black || 0) + ' من ١٠٠. الحملة تضبط مالاً الآن وتكلّف شعبية لثلاثة أشهر.</div>' +
+      '<div style="margin-top:8px"><button class="b" data-a="bmcrack">شنّ حملة</button></div></div>';
+    sheet('الأزمات الجارية', 'ملفات مفتوحة', body);
+  };
+
+  PANELS.refg = function () {
+    var S = G.state();
+    var body = '';
+    if (!S.refg) {
+      body += '<div class="hint">لا يوجد نزوح حالي. الأزمة تظهر تلقائياً عندما تشتعل حرب قريبة منك.</div>';
+      body += '<div class="box"><div class="s">كل شهر نزوح قائم يكلّف ميزانية ويضيف اضطراباً حتى يُحل.</div></div>';
+      sheet('أزمة نزوح', 'لا شيء حالياً', body);
+      return;
+    }
+    var n = S.refg.n;
+    body += '<div class="box"><h4>' + ico('people') + ' نازحون من حرب مجاورة</h4>' +
+      '<div class="big">' + n + ' ألف</div>' +
+      '<div class="s">الكلفة الشهرية نحو ' + (Math.round((n / 400) * 10) / 10) + ' مليار واضطراب مستمر. ثلاث طرق للتعامل.</div></div>';
+    body += '<div class="grid2" style="margin-top:10px">' +
+      '<div class="box"><h4>استقبل وادمج</h4><div class="s">8 مليار • العلاقات +3 • شعبية +3 • يخفض العدد للنصف</div>' +
+      '<div style="margin-top:8px"><button class="b" data-a="refhost">نفّذ</button></div></div>' +
+      '<div class="box"><h4>مخيمات مؤقتة</h4><div class="s">4 مليار • اضطراب +3 • يخفض العدد قليلاً</div>' +
+      '<div style="margin-top:8px"><button class="b" data-a="refcamp">نفّذ</button></div></div>' +
+      '<div class="box"><h4>أغلق الحدود</h4><div class="s">العلاقات -6 • اضطراب -2 • يخفض العدد كثيراً</div>' +
+      '<div style="margin-top:8px"><button class="b ghost" data-a="refclose">نفّذ</button></div></div>' +
+      '</div>';
+    sheet('أزمة نزوح', n + ' ألف نازح', body);
+  };
+
+  PANELS.commod = function () {
+    var S = G.state();
+    var NM = { oil: 'النفط', wheat: 'القمح', goods: 'السلع' };
+    var body = '<div class="hint">كل سلعة تتحرك في دورة صاعدة أو هابطة. تشتري عقداً بملياري مليار ويسدَّد بعد ثلاثة أشهر على سعر السوق.</div>';
+    ['oil', 'wheat', 'goods'].forEach(function (k) {
+      var p0 = Math.round(S.prices[k] || 100);
+      var hist = (S.phist && S.phist[k]) || [p0];
+      var prev = hist.length > 3 ? hist[hist.length - 4] : hist[0];
+      var up = p0 >= prev;
+      var cy = (S.cyc && S.cyc[k]) || { ph: 0 };
+      var phase = Math.sin(cy.ph || 0) >= 0 ? 'صاعد' : 'هابط';
+      var mine = (S.fut || []).filter(function (f) { return f.k === k; });
+      body += '<div class="box" style="margin-top:10px"><h4>' + NM[k] + '</h4>' +
+        '<div class="big">' + p0 + ' <span style="font-size:14px">' + (up ? '▲' : '▼') + '</span></div>' +
+        '<div class="s">الاتجاه الحالي: ' + phase + ' • قبل ٣ أشهر ' + Math.round(prev) + '</div>' +
+        '<div class="s">عقودك: ' + (mine.length ? mine.length + ' (تسديد بعد ' + Math.min.apply(null, mine.map(function (f) { return f.left; })) + ' شهر)' : 'لا عقود') + '</div>' +
+        '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' +
+        '<button class="b" data-a="futbuy" data-iso="' + k + '">عقد (2B)</button>' +
+        (mine.length ? '<button class="b ghost" data-a="futclose" data-iso="' + k + '">أغلق الآن</button>' : '') +
+        '</div></div>';
+    });
+    sheet('السلع والعقود', 'دورات يمكن قراءتها', body);
+  };
+
+  PANELS.world = function () {
+    var S = G.state();
+    var MON = (D.MONTHS || []);
+    var now = (S.y || 2027) * 12 + (S.m || 1);
+    var upcoming = (G.WORLD || []).filter(function (e) { return (e.y * 12 + e.m) >= now; }).slice(0, 8);
+    var body = '<div class="hint">العالم يتحرك خارج حدودك. هذه الأحداث تغيّر أسعار السلع والعلاقات والاقتصاد في شهرها.</div>';
+    if (!upcoming.length) {
+      body += '<div class="box"><div class="s">لا أحداث مسجّلة بعد هذا الشهر.</div></div>';
+    } else {
+      upcoming.forEach(function (e, i) {
+        var months = (e.y * 12 + e.m) - now;
+        body += '<div class="row"><div><div class="nm">' + e.n + '</div>' +
+          '<div class="m">' + (MON[e.m - 1] || e.m) + ' ' + e.y + ' • ' + e.d + '</div></div>' +
+          '<div class="sp"><span class="tag' + (months === 0 ? ' mid' : '') + '">' +
+          (months === 0 ? 'هذا الشهر' : 'بعد ' + months + ' شهر') + '</span></div></div>';
+      });
+    }
+    sheet('تقويم العالم', '٢٠٢٧ إلى ٢٠٤٠', body);
+  };
+
+  PANELS.visit = function () {
+    var S = G.state();
+    var body = '';
+    if (S.visit) {
+      var iso = S.visit.iso;
+      body += '<div class="box"><h4>' + ico('globe') + ' زيارة إلى ' + G.nameOf(iso) + '</h4>' +
+        '<div class="s">صورة مشتركة أمام الكاميرات: شعبية +2 وعلاقات +3. الآن وقّع اتفاقاً واحداً.</div></div>';
+      body += '<div class="grid2" style="margin-top:10px">' +
+        '<div class="box"><h4>اتفاق تجاري</h4><div class="s">عائد فوري يزيد مع قوة العلاقات</div>' +
+        '<div style="margin-top:8px"><button class="b" data-a="visitsign" data-iso="trade">وقّع</button></div></div>' +
+        '<div class="box"><h4>مذكرة تفاهم أمني</h4><div class="s">العلاقات +13 وتُسجَّل كتفاهم</div>' +
+        '<div style="margin-top:8px"><button class="b" data-a="visitsign" data-iso="pact">وقّع</button></div></div>' +
+        '<div class="box"><h4>اتفاق ثقافي</h4><div class="s">شعبية +3</div>' +
+        '<div style="margin-top:8px"><button class="b" data-a="visitsign" data-iso="culture">وقّع</button></div></div>' +
+        '</div>';
+      sheet('زيارة دولة', G.nameOf(iso), body);
+      return;
+    }
+    body += '<div class="hint">زيارة تكلّف أمراً و3 مليار، وتفتح صورة مشتركة واتفاقاً واحداً. الزيارة نفسها لا تتكرر قبل سنة.</div>';
+    var list = (D.PLAY || []).filter(function (k) { return k !== S.me; }).slice(0, 8);
+    body += '<div class="grid2">';
+    list.forEach(function (k) {
+      var last = (S.visits && S.visits[k] != null) ? S.visits[k] : null;
+      var ready = last === null || (S.turn - last) >= 12;
+      body += '<div class="box"><h4>' + G.nameOf(k) + '</h4>' +
+        '<div class="s">العلاقات ' + Math.round(S.rel[k] || 50) + '%' + (ready ? '' : ' • آخر زيارة قبل ' + (S.turn - last) + ' شهر') + '</div>' +
+        '<div style="margin-top:8px"><button class="b' + (ready ? '' : ' ghost') + '" data-a="visitstart" data-iso="' + k + '">' +
+        (ready ? 'زيارة (3B)' : 'انتظر') + '</button></div></div>';
+    });
+    body += '</div>';
+    sheet('زيارات الدولة', 'دبلوماسية على أعلى مستوى', body);
+  };
+
+  PANELS.press = function () {
+    var S = G.state();
+    var body = '';
+    if (!S.pc) {
+      body += '<div class="hint">مؤتمر صحفي من ثلاثة أسئلة. كل جواب يرفع فئة ويغضب أخرى، وبعضها يكلّف ميزانية. يستهلك نقطة أمر.</div>';
+      body += '<div class="box"><h4>' + ico('news') + ' بدء المؤتمر</h4>' +
+        '<div class="s">الأسئلة تُختار عشوائياً من مواضيع الساعة: الأسعار، الأمن، التعليم، الجيش، الدين، الضرائب.</div>' +
+        '<div style="margin-top:8px"><button class="b" data-a="pcstart">ابدأ المؤتمر (أمر واحد)</button></div></div>';
+      sheet('المؤتمر الصحفي', 'ثلاثة أسئلة', body);
+      return;
+    }
+    var qi = S.pc.qs[S.pc.at];
+    var q = (G.PRESSQ || [])[qi];
+    if (!q) { S.pc = null; sheet('المؤتمر الصحفي', 'انتهى', '<div class="box"><div class="s">انتهى المؤتمر.</div></div>'); return; }
+    body += '<div class="box"><h4>' + ico('news') + ' السؤال ' + (S.pc.at + 1) + ' من ٣</h4>' +
+      '<div class="big" style="font-size:19px;line-height:1.5">' + q.q + '</div></div>';
+    body += '<div class="grid2" style="margin-top:10px">';
+    q.opts.forEach(function (o, i) {
+      var parts = [];
+      ['youth', 'army', 'biz', 'clergy'].forEach(function (g) {
+        if (o.fx && o.fx[g]) parts.push(({ youth: 'الشباب', army: 'الجيش', biz: 'الأعمال', clergy: 'رجال الدين' })[g] + ' ' + (o.fx[g] > 0 ? '+' : '') + o.fx[g]);
+      });
+      if (o.fx && o.fx.pop) parts.push('شعبية ' + (o.fx.pop > 0 ? '+' : '') + o.fx.pop);
+      if (o.fx && o.fx.unrest) parts.push('اضطراب ' + (o.fx.unrest > 0 ? '+' : '') + o.fx.unrest);
+      if (o.fx && o.fx.sec) parts.push('أمن ' + (o.fx.sec > 0 ? '+' : '') + o.fx.sec);
+      if (o.cost) parts.push('يكلّف ' + o.cost + 'B');
+      body += '<div class="box"><h4>' + o.t + '</h4><div class="s">' + parts.join(' • ') + '</div>' +
+        '<div style="margin-top:8px"><button class="b" data-a="pcans" data-iso="' + i + '">أجب</button></div></div>';
+    });
+    body += '</div>';
+    sheet('المؤتمر الصحفي', 'السؤال ' + (S.pc.at + 1) + ' من ٣', body);
+  };
+
+  PANELS.ref = function () {
+    var S = G.state();
+    var rf = S.ref || { q: null, camp: 0, cool: 0 };
+    var body = '<div class="hint">الاستفتاء يحسم سياسة خلافية. النتيجة تعتمد على شعبيتك واضطراب الشارع وحجم الحملة.</div>';
+    if (rf.cool > 0) {
+      body += '<div class="box"><h4>الاستفتاء القادم</h4><div class="big">' + rf.cool + ' شهر</div>' +
+        '<div class="s">لا يمكن دعوة استفتاء جديد قبل انقضاء هذه المدة.</div></div>';
+      sheet('الاستفتاء', 'حسم سياسة خلافية', body);
+      return;
+    }
+    var cur = (G.policyOf && rf.q) ? G.policyOf(rf.q) : null;
+    body += '<div class="box"><h4>' + ico('scale') + ' السياسة المطروحة</h4>' +
+      '<div class="s">' + (cur ? cur.n + ' — ' + cur.d : 'لم تُختر بعد') + '</div>' +
+      '<div class="s">' + (cur ? 'الاعتراض: ' + cur.rk : '') + '</div></div>';
+    body += '<div class="grid2" style="margin-top:10px">';
+    (G.POLICIES || []).forEach(function (p) {
+      body += '<div class="box"><h4>' + p.n + '</h4><div class="s">' + p.d + '</div>' +
+        '<div class="s">' + p.rk + '</div>' +
+        '<div style="margin-top:8px"><button class="b' + (rf.q === p.k ? '' : ' ghost') + '" data-a="refq" data-iso="' + p.k + '">' +
+        (rf.q === p.k ? 'مختارة' : 'اطرحها') + '</button></div></div>';
+    });
+    body += '</div>';
+    var camp = rf.camp || 0;
+    body += '<div class="box" style="margin-top:10px"><h4>' + ico('coin') + ' الحملة</h4>' +
+      '<div class="s">الحملة ترفع فرصة النجاح. المصروف الحالي ' + camp + ' مليار.</div>' +
+      '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' +
+      '<button class="b' + (camp === 0 ? '' : ' ghost') + '" data-a="refcamp" data-iso="0">بدون حملة</button>' +
+      '<button class="b' + (camp === 6 ? '' : ' ghost') + '" data-a="refcamp" data-iso="1">حملة (6B)</button>' +
+      '<button class="b' + (camp === 12 ? '' : ' ghost') + '" data-a="refcamp" data-iso="2">حملة كبيرة (12B)</button>' +
+      '</div></div>';
+    body += '<div class="box" style="margin-top:10px"><h4>' + ico('law') + ' الدعوة</h4>' +
+      '<div class="s">تُحسب النتيجة من الشعبية والاضطراب والحملة. النجاح يمنح السياسة شرعية، والرفض يوقفها ويغضب الشارع.</div>' +
+      '<div style="margin-top:8px"><button class="b" data-a="refhold">أجرِ الاستفتاء</button></div></div>';
+    sheet('الاستفتاء', 'حسم سياسة خلافية', body);
+  };
+
+  PANELS.ideo = function () {
+    var S = G.state();
+    var list = G.IDEOS || [];
+    var body = '';
+    if (!S.ideo) {
+      body += '<div class="hint">المسار السياسي يحدد ما تستطيع فعله وما يهددك. يُختار مرة واحدة.</div><div class="grid2">';
+      list.forEach(function (x) {
+        body += '<div class="box"><h4>' + ico(x.ic) + ' ' + x.n + '</h4>' +
+          '<div class="s">قوة: ' + x.pw + '</div>' +
+          '<div class="s">خطر: ' + x.rk + '</div>' +
+          '<div style="margin-top:8px"><button class="b" data-a="ideo" data-iso="' + x.k + '">اختر ' + x.n + '</button></div></div>';
+      });
+      body += '</div>';
+      sheet('النظام السياسي', 'اختر مسار الحكم', body);
+      return;
+    }
+    var cur = null;
+    list.forEach(function (x) { if (x.k === S.ideo) cur = x; });
+    var risk = Math.round(S.ideoRisk || 0);
+    body += '<div class="box"><h4>' + ico(cur.ic) + ' ' + cur.n + '</h4>' +
+      '<div class="s">قوة: ' + cur.pw + '</div><div class="s">خطر: ' + cur.rk + '</div></div>';
+    body += '<div class="box" style="margin-top:10px"><h4>' + ico('warn') + ' مؤشر الخطر</h4><div class="big">' + risk + '%</div>' +
+      '<div class="bar"><i class="' + (risk > 60 ? 'bad' : '') + '" style="width:' + risk + '%"></i></div>' +
+      (S.ideo === 'dem' ? '<div class="s">الانتخابات بعد ' + (24 - ((S.ideoT || 0) % 24)) + ' شهر</div>' :
+        S.ideo === 'strong' ? '<div class="s">يرتفع إذا هبطت روح الجيش أو زاد الاضطراب، وينزل إذا استقرت</div>' :
+        '<div class="s">يرتفع مع ارتفاع التعليم، وينزل إذا هدأ الشارع</div>') + '</div>';
+    sheet('النظام السياسي', cur.n, body);
   };
 
   PANELS.rank = function () {
@@ -2280,6 +2739,7 @@ window.UI = (function () {
   } catch (e) {}
   function autoTick() {
     var S = G.state();
+    if (!S) return;
     var st = S.set || {};
     if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
     if (!st.auto) return;
@@ -2482,6 +2942,8 @@ window.UI = (function () {
     sheetEl.style.display = 'flex';
     refresh();
     toast('انتهى ' + monthName(rep.m) + ' — ' + rep.event.h, 'التقرير', function () { openPanel('reports'); });
+    setTimeout(function () { try { electionNight(); } catch (eEN) {} }, 900);
+    setTimeout(function () { try { endingScene(); } catch (eED) {} }, 1200);
   }
 
   /* ------------------------------- مساعدات ------------------------------- */
@@ -2562,6 +3024,21 @@ window.UI = (function () {
       var rs2 = G.act('wargoal', iso, gl[(cur + 1) % 3]);
       if (rs2.msg) toast(rs2.msg);
       rerender();
+      return;
+    }
+    if (a === 'ending') { closeSheet(); setTimeout(function () { try { endingScene(); } catch (e) {} }, 200); return; }
+    if (a === 'cmpick') { var rc0 = G.act('cmpick', iso); G.save(); openPanel('compare'); return; }
+    if (a === 'inboxread') { G.act('inboxread'); refresh(); openPanel('inbox'); return; }
+    if (a === 'slot1' || a === 'slot2' || a === 'slot3' || a === 'slotclear1' || a === 'slotclear2' || a === 'slotclear3') {
+      var rs1 = G.act(a);
+      if (rs1.msg) toast(rs1.msg);
+      openPanel('saves');
+      return;
+    }
+    if (a === 'slotload1' || a === 'slotload2' || a === 'slotload3') {
+      var rs2b = G.act(a);
+      if (rs2b && rs2b.ok) { toast('حمّلت الخانة — إعادة التحميل'); setTimeout(function () { location.reload(); }, 500); }
+      else if (rs2b && rs2b.msg) toast(rs2b.msg);
       return;
     }
     if (a === 'askwar') { pendingWar = iso; rerender(); return; }
@@ -2736,6 +3213,14 @@ window.UI = (function () {
     });
 
     refresh();
+    setInterval(function () {
+      var el = document.getElementById('ibx-n');
+      if (!el) return;
+      var u = 0;
+      try { u = G.inboxUnread(); } catch (e) {}
+      el.textContent = u ? String(u) : '';
+      el.style.display = u ? 'flex' : 'none';
+    }, 1200);
 
     // أدوات التقاط الصور (تطوير فقط): #shot=card-SA / #shot=panel-trade
     var seen = false;
@@ -2758,7 +3243,204 @@ window.UI = (function () {
     }
   }
 
-  return { init: init, refresh: refresh, openCard: openCard, openPanel: openPanel, toast: toast };
+  /* ================= 95: الشعبية حسب المنطقة ================= */
+  PANELS.regions = function () {
+    var S = G.state();
+    var list = G.regList();
+    var body = '<div class="hint">الشعبية حسب الإقليم لا رقم واحد: كل إقليم يتأثر بتطويره وسخطه وبالحكم الذاتي الممنوح له.</div>';
+    body += '<div class="box"><h4>' + ico('globe') + ' الشعبية حسب المنطقة</h4>';
+    list.forEach(function (r) {
+      var cls = r.ap > 55 ? 'mid' : r.ap > 35 ? 'mid' : 'bad';
+      body += '<div class="row"><div style="min-width:0"><div class="nm">' + r.n + '</div>' +
+        '<div class="m">تطوير ' + Math.round(r.dev) + ' • سخط ' + Math.round(r.un) + ' • حكم ذاتي ' + (r.aut || 0) + '</div></div>' +
+        '<div class="sp"><span class="tag ' + cls + '">' + Math.round(r.ap) + '٪</span></div></div>';
+      body += '<div class="bar"><i class="' + (r.ap < 35 ? 'bad' : '') + '" style="width:' + Math.round(r.ap) + '%"></i></div>';
+    });
+    body += '<div class="s" style="margin-top:8px">المتوسط الإقليمي ' + Math.round(G.regAvg()) + '٪ مقابل الشعبية الوطنية ' + Math.round(S.res.popularity) + '٪</div></div>';
+    if ((S.lost || []).length) {
+      body += '<div class="box"><h4>أقاليم خارج الدولة</h4><div class="s">' +
+        S.lost.map(function (k) { return G.regName(k); }).join(' • ') + '</div></div>';
+    }
+    sheet('المناطق', 'شعبية وسخط كل إقليم', body);
+  };
+
+  /* ================= 98: البريد الوارد ================= */
+  PANELS.inbox = function () {
+    var items = G.inbox();
+    var unread = G.inboxUnread();
+    var body = '<div class="hint">كل تنبيه يُحفظ هنا بأولويته: عاجل ثم مهم ثم عادي. يُعلَّم مقروءاً عند فتح الوارد.</div>';
+    body += '<div class="box"><h4>' + ico('news') + ' الوارد</h4><div class="big">' + unread + '</div>' +
+      '<div class="s">غير مقروء من ' + items.length + ' رسالة</div>' +
+      '<div style="margin-top:8px"><button class="b ghost" data-a="inboxread">علّم الكل مقروءاً</button></div></div>';
+    var sorted = items.slice().sort(function (a, b) { return (b.p || 1) - (a.p || 1); });
+    sorted.slice(0, 40).forEach(function (n) {
+      var lbl = n.p === 3 ? 'عاجل' : n.p === 2 ? 'مهم' : 'عادي';
+      var cls = n.p === 3 ? 'bad' : n.p === 2 ? 'mid' : '';
+      body += '<div class="row"><div style="min-width:0"><div class="nm">' + (n.rd ? '' : '● ') + n.t + '</div>' +
+        '<div class="m">' + monthName(n.m) + ' ' + n.y + '</div></div>' +
+        '<div class="sp"><span class="tag ' + cls + '">' + lbl + '</span></div></div>';
+    });
+    if (!items.length) body += '<div class="box"><div class="s">لا رسائل بعد.</div></div>';
+    sheet('البريد الوارد', 'كل التنبيهات بأولويتها', body);
+    try { G.inboxRead(); G.save(); } catch (e) {}
+  };
+
+  /* ================= 97: خانات الحفظ ================= */
+  PANELS.saves = function () {
+    var body = '<div class="hint">ثلاث خانات مستقلة عن الحفظ التلقائي. صورة صغيرة وشهر وشعبية حتى تعرف أين كنت.</div><div class="grid2">';
+    [1, 2, 3].forEach(function (i) {
+      var m = G.slotInfo(i);
+      body += '<div class="box"><h4>الخانة ' + i + '</h4>';
+      if (m) {
+        body += '<div style="display:flex;gap:10px;align-items:center;margin-top:6px">' +
+          '<span style="width:96px;height:60px;border-radius:6px;overflow:hidden;flex:0 0 auto;border:1px solid rgba(255,255,255,.18);background:#0d1420">' +
+          '<img src="' + G.flag(m.iso) + '" style="width:100%;height:100%;object-fit:cover;display:block"></span>' +
+          '<div style="min-width:0"><div class="nm">' + (m.name || G.nameOf(m.iso)) + '</div>' +
+          '<div class="m">' + monthName(m.m) + ' ' + m.y + ' • الشهر ' + (m.turn + 1) + '</div>' +
+          '<div class="m">شعبية ' + m.pop + '٪ • الترتيب ' + (m.rank ? m.rank : '—') + '</div></div></div>';
+      } else {
+        body += '<div class="s">فارغة.</div>';
+      }
+      body += '<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">' +
+        '<button class="b" data-a="slot' + i + '">احفظ هنا</button>' +
+        (m ? '<button class="b ghost" data-a="slotload' + i + '">حمّل</button>' +
+             '<button class="b ghost" data-a="slotclear' + i + '">امسح</button>' : '') +
+        '</div></div>';
+    });
+    body += '</div>';
+    sheet('خانات الحفظ', 'ثلاث خانات وصورة وشهر', body);
+  };
+
+  /* ================= 99: المقارنة ================= */
+  PANELS.compare = function () {
+    var S = G.state();
+    var other = S.cmpIso;
+    var body = '<div class="hint">اختر دولة لتقارن كل مؤشر جنباً إلى جنب.</div>';
+    if (other) {
+      var o = G.stats(other) || {};
+      var mine = { budget: S.res.budget, food: S.res.food, energy: S.res.energy, industry: S.res.industry, army: S.res.army, popularity: S.res.popularity, pop: S.pop };
+      var rows = [['الميزانية', 'budget', 'مليار'], ['الغذاء', 'food', '٪'], ['الطاقة', 'energy', '٪'],
+        ['الصناعة', 'industry', '٪'], ['الجيش', 'army', 'ألف'], ['الشعبية', 'popularity', '٪'], ['السكان', 'pop', 'مليون']];
+      body += '<div class="box"><h4>' + G.nameOf(S.me) + ' مقابل ' + G.nameOf(other) + '</h4>';
+      rows.forEach(function (r) {
+        var a1 = mine[r[1]] || 0, b1 = o[r[1]] || 0, mx = Math.max(a1, b1, 1);
+        body += '<div class="m" style="margin-top:6px">' + r[0] + '</div>' +
+          '<div class="bar"><i class="gold" style="width:' + Math.round(a1 / mx * 100) + '%"></i></div>' +
+          '<div class="s">أنت ' + (Math.round(a1 * 10) / 10) + ' ' + r[2] + '</div>' +
+          '<div class="bar"><i style="width:' + Math.round(b1 / mx * 100) + '%"></i></div>' +
+          '<div class="s">' + G.nameOf(other) + ' ' + (Math.round(b1 * 10) / 10) + ' ' + r[2] + '</div>';
+      });
+      body += '<div class="s" style="margin-top:8px">العلاقة ' + Math.round(G.rel(other)) + ' • الدين ' +
+        (Math.round((S.debt || 0) * 10) / 10) + ' مقابل ' + (Math.round((o.debt || 0) * 10) / 10) + '</div></div>';
+    }
+    body += '<div class="box"><h4>اختر دولة</h4><div style="max-height:260px;overflow:auto;margin-top:6px">';
+    Object.keys(S.rel).sort(function (a, b) { return G.rel(b) - G.rel(a); }).slice(0, 40).forEach(function (iso) {
+      body += '<div class="row"><img class="fg" src="' + G.flag(iso) + '">' +
+        '<div><div class="nm">' + G.nameOf(iso) + '</div><div class="m">علاقة ' + Math.round(G.rel(iso)) + '</div></div>' +
+        '<div class="sp"><button class="b' + (other === iso ? '' : ' ghost') + '" data-a="cmpick" data-iso="' + iso + '">' +
+        (other === iso ? 'مختارة' : 'قارن') + '</button></div></div>';
+    });
+    body += '</div></div>';
+    sheet('المقارنة', 'دولتك إلى جانب أخرى', body);
+  };
+
+  /* ================= 100: تقرير الحكم والإرث ================= */
+  PANELS.legacy = function () {
+    var L = G.legacyReport();
+    var body = '<div class="hint">بطاقة تقييم آخر الحقبة: أربعة محاور، ثم إرث واحد يجمعها.</div>';
+    body += '<div class="box"><h4>' + ico('star') + ' الإرث</h4><div class="big">' + L.score + '</div>' +
+      '<div class="s">' + L.title + ' • ' + L.country + ' • ' + L.years + '</div>' +
+      '<div class="bar"><i class="gold" style="width:' + L.score + '%"></i></div></div>';
+    [['الاقتصاد', L.eco, L.g.eco], ['الأمن', L.sec, L.g.sec], ['الدبلوماسية', L.dip, L.g.dip], ['المجتمع', L.soc, L.g.soc]].forEach(function (r) {
+      body += '<div class="row"><div style="min-width:0"><div class="nm">' + r[0] + '</div>' +
+        '<div class="m">' + r[2] + '</div></div><div class="sp"><span class="tag mid">' + r[1] + '٪</span></div></div>' +
+        '<div class="bar"><i class="' + (r[1] < 40 ? 'bad' : '') + '" style="width:' + r[1] + '%"></i></div>';
+    });
+    body += '<div class="box"><h4>الحصيلة</h4><div class="s">أهداف ' + L.goals + ' من ' + L.goalsAll +
+      ' • أوسمة ' + L.ach + ' • شعبية ' + L.pop + '٪ • الترتيب العالمي ' + (L.rank || '—') + '</div>' +
+      '<div style="margin-top:8px"><button class="b" data-a="ending">اعرض مشهد النهاية</button></div></div>';
+    sheet('تقرير الحكم', 'بطاقة وتقييم وإرث', body);
+  };
+
+  /* ================= 93: ليلة الانتخابات ================= */
+  function electionNight() {
+    var S = G.state();
+    var n = S.elec && S.elec.night;
+    if (!n || n.shown) return;
+    n.shown = true;
+    try { G.save(); } catch (e0) {}
+    var fast = !!(S.set && S.set.motion === 0);
+    var ov = document.createElement('div');
+    ov.setAttribute('id', 'enight');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:9000;background:radial-gradient(circle at 50% 28%,#16283f,#06090f 72%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;direction:rtl;padding:16px;font-family:inherit;color:#e9eff7';
+    ov.innerHTML = '<div style="font-size:12px;letter-spacing:3px;color:#8ba1bb">ليلة الانتخابات</div>' +
+      '<div style="font-size:24px;font-weight:900">فرز الأصوات</div>' +
+      '<div style="width:min(520px,82vw);height:16px;border-radius:9px;background:#1b2a3d;overflow:hidden">' +
+      '<i id="en-bar" style="display:block;height:100%;width:0;background:linear-gradient(90deg,#a8842a,#f0d97a)"></i></div>' +
+      '<div id="en-count" style="font-size:20px;font-weight:800">٠ مقعداً</div>' +
+      '<div id="en-regs" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:min(560px,88vw)"></div>' +
+      '<div id="en-res" style="font-size:16px;font-weight:800;text-align:center;opacity:0"></div>' +
+      '<button class="b" id="en-close" style="opacity:0;padding:9px 30px">تم</button>';
+    document.body.appendChild(ov);
+    var bar = ov.querySelector('#en-bar'), cnt = ov.querySelector('#en-count'),
+      regsEl = ov.querySelector('#en-regs'), res = ov.querySelector('#en-res'), cl = ov.querySelector('#en-close');
+    var list = n.regions || [];
+    var each = list.length ? Math.floor(n.mine / list.length) : n.mine;
+    var acc = 0, i = 0;
+    function pname(id) { var v = id; (G.PARTIES || []).forEach(function (p) { if (p.id === id) v = p.n; }); return v; }
+    function step() {
+      if (i < list.length) {
+        var r = list[i];
+        acc = Math.min(n.mine, acc + (i === list.length - 1 ? n.mine - acc : each));
+        var cell = document.createElement('div');
+        cell.style.cssText = 'background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:6px 8px';
+        cell.innerHTML = '<div style="font-size:13px;font-weight:800">' + r.n + '</div>' +
+          '<div style="font-size:11px;color:#9db1c8">' + pname(r.top) + ' ' + r.pct + '٪</div>';
+        regsEl.appendChild(cell);
+        bar.style.width = Math.round(acc / Math.max(1, n.mine) * 100) + '%';
+        cnt.textContent = acc + ' مقعداً';
+        i++;
+        setTimeout(step, fast ? 0 : 520);
+        return;
+      }
+      bar.style.width = '100%';
+      cnt.textContent = n.mine + ' مقعداً';
+      res.textContent = n.majority ? 'أغلبية مطلقة — تفويض جديد' : 'لا أغلبية — ائتلاف مطلوب';
+      res.style.opacity = '1';
+      cl.style.opacity = '1';
+    }
+    cl.addEventListener('click', function () { if (ov.parentNode) ov.parentNode.removeChild(ov); });
+    setTimeout(step, fast ? 0 : 400);
+  }
+
+  /* ================= 100: مشهد النهاية ================= */
+  function endingScene() {
+    var S = G.state();
+    if (!S.endgame || S.endgameShown) return;
+    var L = G.legacyReport();
+    S.endgameShown = true;
+    try { G.save(); } catch (e0) {}
+    var ov = document.createElement('div');
+    ov.setAttribute('id', 'ending');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:9100;background:radial-gradient(circle at 50% 20%,#1b2c22,#05080b 75%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;direction:rtl;padding:18px;color:#eef3ea;text-align:center';
+    ov.innerHTML = '<img src="' + G.flag(S.me) + '" style="width:84px;height:54px;object-fit:cover;border-radius:6px;border:1px solid rgba(255,255,255,.2)">' +
+      '<div style="font-size:12px;letter-spacing:3px;color:#9db59a">نهاية الحقبة</div>' +
+      '<div style="font-size:26px;font-weight:900">' + L.country + '</div>' +
+      '<div style="font-size:14px;color:#b9c9b6">' + L.years + '</div>' +
+      '<div style="font-size:44px;font-weight:900;color:#f0d97a">' + L.score + '</div>' +
+      '<div style="font-size:18px;font-weight:800">' + L.title + '</div>' +
+      '<div style="font-size:13px;color:#b9c9b6;max-width:520px">الاقتصاد ' + L.g.eco + ' • الأمن ' + L.g.sec +
+      ' • الدبلوماسية ' + L.g.dip + ' • المجتمع ' + L.g.soc + '</div>' +
+      '<button class="b" id="end-close" style="padding:10px 34px;margin-top:6px">اقرأ التقرير</button>';
+    document.body.appendChild(ov);
+    ov.querySelector('#end-close').addEventListener('click', function () {
+      if (ov.parentNode) ov.parentNode.removeChild(ov);
+      openPanel('legacy');
+    });
+  }
+
+  return { init: init, refresh: refresh, openCard: openCard, openPanel: openPanel, toast: toast,
+    electionNight: electionNight, endingScene: endingScene };
 })();
 
 document.addEventListener('DOMContentLoaded', function () { window.UI.init(); });
@@ -2857,7 +3539,18 @@ document.addEventListener('DOMContentLoaded', function () { window.UI.init(); })
 
   /* ---------- الأرقام بالخط العربي في كل الواجهة ---------- */
   var ARD = '٠١٢٣٤٥٦٧٨٩';
-  function arS(t) { return t.replace(/[0-9]/g, function (d) { return ARD.charAt(+d); }); }
+  /* الأرقام العربية مع فاصل (٢ / ٣، ٢٠٢٧-٠١) تنقلب في الاتجاه من اليمين لليسار.
+     نعزل كل تسلسل رقمي فيه فاصل داخل علامتي عزل حتى يبقى بترتيبه المنطوق. */
+  /* الفاصل بين رقمين عربيين ينقلب ترتيبه في السطر العربي:
+     المسافة حول / أو : تجعل الرقمين ينفصلان، والشرطة بين رقمين تنقلبهما دائماً.
+     نلصق ما حول / و : ونستبدل الشرطة بكلمة عربية. */
+  var SEPCOLON = /([٠-٩])[ \u00A0]*([\/:])[ \u00A0]*([٠-٩])/g;
+  var SEPDASH = /([٠-٩])[ \u00A0]*[-–—][ \u00A0]*([٠-٩])/g;
+  function arS(t) {
+    return t.replace(/[0-9]/g, function (d) { return ARD.charAt(+d); })
+      .replace(SEPCOLON, '$1$2$3')
+      .replace(SEPDASH, '$1 إلى $2');
+  }
   function arNode(n) {
     if (!n || n.nodeType !== 3) return;
     var p = n.parentNode; if (!p) return;
@@ -3007,4 +3700,3 @@ document.addEventListener('DOMContentLoaded', function () { window.UI.init(); })
   if (window.__applySet) window.__applySet();
   if (window.__autoTick) window.__autoTick();
 })();
-
