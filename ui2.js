@@ -733,6 +733,7 @@ window.UI = (function () {
     svg = svg.replace('class="c pl" data-iso="' + me + '"', 'class="c me" data-iso="' + me + '"');
     svgEl.innerHTML = svg;
     svgEl.__medF = undefined;
+    svgEl.__planned = undefined;
     addSeas();
     nudgeLabels();
     scaleLabels(mz.k);
@@ -1924,7 +1925,15 @@ window.UI = (function () {
       if (!seen0) setTimeout(function () { showTour(0); }, 500);
     } else if (!/shot=|heat=1|mo=1|me=/.test(location.hash || '')) bootScreen();
     chrome();
-    buildMap();
+    var goBtn = document.querySelector('[data-boot="go"]');
+    if (goBtn) goBtn.disabled = true;
+    var _build = function () {
+      buildMap();
+      var g2 = document.querySelector('[data-boot="go"]');
+      if (g2) g2.disabled = false;
+    };
+    if (window.requestIdleCallback) window.requestIdleCallback(_build, { timeout: 1200 });
+    else setTimeout(_build, 140);
     bindMap();
     fit();
     window.addEventListener('resize', fit);
