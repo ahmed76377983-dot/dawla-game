@@ -11,7 +11,12 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#08111c;font
 
 /* ---------------- map ---------------- */
 .c{fill:rgba(255,255,255,.02);stroke:rgba(250,252,255,.68);stroke-width:1.2;vector-effect:non-scaling-stroke;cursor:pointer;
-  transition:fill .12s}
+  transform-box:fill-box;transform-origin:center;transition:fill .12s ease,transform .14s ease}
+.c:hover{fill:rgba(255,255,255,.22);transform:translateY(-2.5px) scale(1.006)}
+#hchip{position:absolute;z-index:40;pointer-events:none;opacity:0;white-space:nowrap;
+  padding:4px 11px;border-radius:9px;background:rgba(9,24,42,.92);border:1px solid rgba(216,180,90,.75);
+  color:#f7e8c0;font-size:15px;font-weight:800;letter-spacing:.2px;
+  transform:translate(-50%,-160%);transition:opacity .12s ease;box-shadow:0 3px 8px rgba(0,0,0,.5)}
 .c.pl{fill:rgba(255,214,120,.06);stroke:rgba(255,244,210,.82);stroke-width:1.6}
 .c.me{fill:rgba(255,190,60,.14);stroke:#ffe6a0;stroke-width:2.6}
 .c:hover{fill:rgba(255,255,255,.20)}
@@ -35,7 +40,7 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#08111c;font
 .topbar{position:absolute;top:0;left:0;right:0;height:112px;
   background:linear-gradient(180deg,rgba(28,62,104,.97) 0%,rgba(23,52,90,.95) 46%,rgba(18,40,70,.88) 78%,rgba(14,32,58,.30) 100%);
   border-bottom:2px solid rgba(216,180,90,.85);
-  box-shadow:0 6px 18px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.22)}
+  border-bottom:1px solid rgba(0,0,0,.35);box-shadow:0 3px 9px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.20)}
 .topbar:after{content:'';position:absolute;left:0;right:0;bottom:-16px;height:16px;
   background:linear-gradient(180deg,rgba(14,32,58,.30),rgba(14,32,58,0));
   pointer-events:none}
@@ -62,9 +67,9 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#08111c;font
 .resi{display:flex;align-items:center;gap:8px;font-size:26px;font-weight:700;color:#fff;
   text-shadow:0 2px 3px rgba(0,0,0,.85),0 0 10px rgba(0,0,0,.45)}
 .resi .ic{width:31px;height:31px;stroke-width:1.9}
-.resi .coin{color:#ffd24a;filter:drop-shadow(0 2px 2px rgba(0,0,0,.5))}
-.resi .heart{color:#ff5d5d;filter:drop-shadow(0 2px 2px rgba(0,0,0,.5))}
-.resi .star{color:#ffd24a;filter:drop-shadow(0 2px 2px rgba(0,0,0,.5))}
+.resi .coin{color:#ffd24a;text-shadow:0 1px 1px rgba(0,0,0,.55)}
+.resi .heart{color:#ff5d5d;text-shadow:0 1px 1px rgba(0,0,0,.55)}
+.resi .star{color:#ffd24a;text-shadow:0 1px 1px rgba(0,0,0,.55)}
 .delta{color:#8df07a;font-size:20px;font-weight:700;margin-right:2px}
 .delta.down{color:#ff8a7a}
 
@@ -76,7 +81,7 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#08111c;font
 .chip{display:flex;align-items:center;gap:10px;min-width:214px;height:46px;padding:0 12px;
   border-radius:10px;border:2px solid #b98f38;
   background:linear-gradient(180deg,#fdf6de,#ecdcae 60%,#e0c98d);
-  box-shadow:0 4px 10px rgba(0,0,0,.45),inset 0 1px 0 #fff}
+  border:1px solid rgba(150,120,50,.5);box-shadow:0 2px 5px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.85)}
 .chip b{font-size:23px;font-weight:800;color:#3a2a12;direction:ltr}
 .chip em{font-size:17px;font-weight:700;color:#1f7a2e;font-style:normal;direction:ltr;margin-right:auto}
 .chip em.down{color:#a8321f}
@@ -85,7 +90,7 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#08111c;font
 .topright-btns{position:absolute;top:24px;right:290px;display:flex;gap:12px;z-index:6}
 .tb{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;color:#f4e6bb;border:0;
   background:radial-gradient(circle at 35% 28%,#fbeec4,#d9b96a 48%,#a07c2c 82%,#7a5a1c);
-  box-shadow:0 4px 10px rgba(0,0,0,.5),inset 0 2px 2px rgba(255,255,255,.6);cursor:pointer}
+  border:1px solid rgba(120,90,24,.6);box-shadow:0 2px 5px rgba(0,0,0,.45),inset 0 1px 2px rgba(255,255,255,.55);cursor:pointer}
 .tb.blue{background:radial-gradient(circle at 35% 28%,#a9d8ff,#3d84c4 55%,#1b5288 85%,#123c66)}
 .tb .ic{width:27px;height:27px;stroke-width:2}
 
@@ -108,14 +113,15 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#08111c;font
 /* ---------------- round buttons ---------------- */
 .btn{position:absolute;border-radius:50%;display:grid;place-items:center;border:0;
   background:radial-gradient(circle at 34% 26%,#fdf3cf,#e6c97c 42%,#c19a41 72%,#8d6a22 100%);
-  box-shadow:0 7px 16px rgba(0,0,0,.5),inset 0 3px 3px rgba(255,255,255,.55),inset 0 -4px 8px rgba(0,0,0,.35);
+  border:1px solid rgba(120,90,24,.55);
+  box-shadow:0 3px 7px rgba(0,0,0,.45),inset 0 2px 2px rgba(255,255,255,.5);
   padding:9px;z-index:5;cursor:pointer;transition:transform .08s}
 .btn:active{transform:scale(.94)}
 .btn:after{content:'';position:absolute;inset:9px;border-radius:50%;
   background:radial-gradient(circle at 36% 26%,#666a48,#3d4028 58%,#26271a 100%);
   box-shadow:inset 0 5px 10px rgba(0,0,0,.7),inset 0 -3px 6px rgba(255,255,255,.06)}
 .btn .ic{width:52%;height:52%;color:#f6e9bb;stroke-width:2.1;position:relative;z-index:2;
-  filter:drop-shadow(0 1px 1px rgba(0,0,0,.75))}
+  paint-order:stroke}
 .btn.sm{padding:7px}
 .btn.sm:after{inset:7px}
 .btn.sm .ic{width:50%;height:50%}
@@ -361,7 +367,7 @@ body.showlbl .btn .lbl{display:block}
 .b:disabled{background:linear-gradient(180deg,#e6dcc4,#cfc3a6);color:#8d8064;border-color:#a89b7d}
 
 /* ٧ — الأيقونات في دايرة بإطار ذهبي وهالة داخلية */
-.pitem .pi,.row .nm .ic,.box h4 .ic{filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
+.pitem .pi,.row .nm .ic,.box h4 .ic{paint-order:stroke;stroke-linejoin:round}
 .resi .ic{border-radius:50%;padding:3px;box-shadow:inset 0 0 6px rgba(255,255,255,.55),0 0 0 2px var(--gold)}
 
 /* ١٣ — أشرطة تقدّم ذهبية مقسّمة */
@@ -429,7 +435,8 @@ body.showlbl .btn .lbl{display:block}
 .radial-t{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-size:16px;font-weight:900;color:#fff;background:rgba(20,44,70,.95);border:2px solid var(--gold);border-radius:9px;padding:3px 10px;box-shadow:0 6px 14px rgba(0,0,0,.5)}
 .radial-b{position:absolute;transform:translate(-50%,-50%);width:86px;height:86px;border-radius:50%;font-family:TW;font-size:15px;font-weight:900;color:var(--ink);cursor:pointer;background:linear-gradient(180deg,var(--gold-l),var(--gold) 58%,#b8912f);border:2px solid var(--gold-d);box-shadow:0 6px 14px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.8)}
 .radial-x{position:absolute;transform:translate(-50%,-50%);width:44px;height:44px;border-radius:50%;font-family:TW;font-size:20px;font-weight:900;color:#f4e6bb;cursor:pointer;background:radial-gradient(circle at 35% 30%,#3d74b4,#1b4372 80%);border:2px solid var(--gold)}
-.ic{filter:drop-shadow(0 1px 0 rgba(255,255,255,.35)) drop-shadow(0 2px 2px rgba(0,0,0,.55))}
+.ic{paint-order:stroke;stroke-linejoin:round;stroke-linecap:round}
+.ic [fill]:not([fill="none"]),.b svg [fill]:not([fill="none"]){stroke:rgba(0,0,0,.42);stroke-width:1.1;paint-order:stroke fill}
 
 .toast-act{margin-right:auto;margin-top:8px;display:block;font-family:TW;font-size:14px;font-weight:900;color:var(--ink);border:2px solid var(--gold-d);border-radius:9px;padding:6px 14px;cursor:pointer;background:linear-gradient(180deg,var(--gold-l),var(--gold) 60%,#b8912f);box-shadow:0 2px 0 var(--gold-d),inset 0 1px 0 rgba(255,255,255,.8)}
 .toast{display:flex;flex-direction:column}
@@ -493,7 +500,7 @@ body.day .row .m{color:#5c4a26}
 .sheet .hd{box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
 .sheet .hd:after{content:'';position:absolute;left:0;right:0;bottom:0;height:3px;
   background:linear-gradient(90deg,rgba(216,180,90,.2),#f0d38a,rgba(216,180,90,.2))}
-.pitem .pi{filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))}
+.pitem .pi{paint-order:stroke;stroke-linejoin:round}
 
 /* ---------------- minimap ---------------- */
 #mini{position:absolute;top:176px;left:16px;width:170px;height:96px;border:1.5px solid rgba(232,193,90,.7);
@@ -519,3 +526,13 @@ body.day .row .m{color:#5c4a26}
   font-size:15px;font-weight:800;color:#4a3a18}
 .cfm-warn{margin-top:8px;font-size:13.5px;font-weight:800;color:#a3271f}
 .cfm-fl{width:30px;height:20px;object-fit:cover;border-radius:3px;vertical-align:-4px;margin-inline-end:8px;border:1px solid #fff6}
+
+/* ---- item 19: map depth pass ---- */
+#mapwrap .basemap::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;
+  background:radial-gradient(115% 85% at 50% 46%,rgba(255,255,255,.07),rgba(0,0,0,0) 46%,rgba(2,10,20,.45) 100%),
+             linear-gradient(162deg,rgba(255,255,255,.10) 0%,rgba(255,255,255,0) 38%,rgba(0,0,0,.22) 100%);
+  mix-blend-mode:soft-light}
+#mapwrap .basemap::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:2;opacity:.16;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='200' height='200' filter='url(%23n)' opacity='.55'/></svg>");
+  mix-blend-mode:overlay}
+#maplayer{filter:drop-shadow(0 0 1.7px rgba(150,215,255,.45))}
