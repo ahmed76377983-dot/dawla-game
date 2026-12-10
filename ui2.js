@@ -232,7 +232,7 @@ window.UI = (function () {
     h += '<div class="topright-btns"><button class="tb" data-panel="stats">' + ico('coin') + '</button>' +
       '<button class="tb blue" id="btn-help">' + ico('info') + '</button></div>';
     h += '<div class="cflag" style="background-image:url(' + G.flag(G.state().me) + ')"></div>';
-    h += '<div class="cstats">' +
+    h += '<div class="stats">' +
       '<div class="chip">' + ico('people') + '<b id="v-people">0</b><em id="d-people"></em></div>' +
       '<div class="chip">' + ico('shield') + '<b id="v-army">0</b><em id="d-army"></em></div>' +
       '</div>';
@@ -825,7 +825,7 @@ window.UI = (function () {
         '<span class="tr"><i class="' + (known ? '' : 'dim') + '" style="width:' + pct.toFixed(1) + '%"></i></span>' +
         '<b class="v">' + hid(val, fmt) + '</b></div>';
     }
-    h += '<div class="stats">' +
+    h += '<div class="cstats">' +
       bar('pop', 'السكان', c.pop, function (v) { return v >= 100 ? Math.round(v) + 'M' : v.toFixed(1) + 'M'; }) +
       bar('army', 'الجيش', c.army, fmtK) +
       bar('budget', 'الميزانية', c.budget, fmtB) +
