@@ -450,26 +450,79 @@ window.UI = (function () {
   }
 
   /* حجم اسم الدولة ثابت على الشاشة: يُحسب مرة من مساحة الدولة، ولا يتغير مع تكبير الكاميرا */
+  function planLabels() {
+    if (!svgEl || svgEl.__planned) return;
+    svgEl.__planned = 1;
+    var paths = {}, i;
+    var ps = svgEl.querySelectorAll('path.c');
+    for (i = 0; i < ps.length; i++) paths[ps[i].getAttribute('data-iso')] = ps[i];
+    var ts = svgEl.querySelectorAll('text.lh, text.lt');
+    for (i = 0; i < ts.length; i++) {
+      var el = ts[i], iso = el.getAttribute('data-iso'), p = paths[iso];
+      if (!p) continue;
+      var bb;
+      try { bb = p.getBBox(); } catch (e) { continue; }
+      if (!bb || bb.width < 2 || bb.height < 2) continue;
+      var inside = function (x, y) {
+        try { return p.isPointInFill(new DOMPoint(x, y)); } catch (e) { return true; }
+      };
+      var ax = parseFloat(el.getAttribute('x')), ay = parseFloat(el.getAttribute('y'));
+      var best = (inside(ax, ay) ? { x: ax, y: ay } : null);
+      function halfW(x, y) {
+        var lo = 0, hi = Math.max(bb.width / 2, 1);
+        for (var st = 0; st < 8; st++) {
+          var mid = (lo + hi) / 2;
+          if (inside(x - mid, y) && inside(x + mid, y)) lo = mid; else hi = mid;
+        }
+        return lo;
+      }
+      if (!best) {
+        var gx = 11, gy = 11, cw = -1;
+        for (var a = 1; a < gx; a++) {
+          for (var bq = 1; bq < gy; bq++) {
+            var cx = bb.x + bb.width * a / gx, cy = bb.y + bb.height * bq / gy;
+            if (!inside(cx, cy)) continue;
+            var w = halfW(cx, cy);
+            if (w > cw) { cw = w; best = { x: cx, y: cy }; }
+          }
+        }
+      }
+      if (!best) { el.setAttribute('data-nofit', '1'); continue; }
+      el.setAttribute('x', best.x.toFixed(1));
+      el.setAttribute('y', best.y.toFixed(1));
+      var hw = halfW(best.x, best.y);
+      el.__maxW = hw * 1.9;
+      el.__boxW = bb.width;
+    }
+  }
+
   function scaleLabels(k) {
     if (!svgEl) return;
+    planLabels();
     var s = window.innerWidth / 1920;
     var tx = svgEl.querySelectorAll('text.lh, text.lt');
-    if (svgEl.__medF === undefined) {
-      var arr = [], i;
-      for (i = 0; i < tx.length; i++) arr.push(parseFloat(tx[i].getAttribute('font-size')) || 0);
-      arr.sort(function (a, b) { return a - b; });
-      svgEl.__medF = arr.length ? arr[Math.floor(arr.length / 2)] : 0;
-    }
     declutter(k);
-    var fac = (svgEl.__medF * s >= 8) ? 1 : (svgEl.__medF * s > 0 ? 12 / (svgEl.__medF * s) : 1);
-    fac = Math.max(1, Math.min(3, fac));
     for (var j = 0; j < tx.length; j++) {
       var el = tx[j];
+      if (el.getAttribute('data-nofit')) { el.style.display = 'none'; continue; }
       if (el.__f === undefined) el.__f = parseFloat(el.getAttribute('font-size')) || 0;
-      if (el.__fsz) { el.setAttribute('font-size', (el.__fsz / (k * s)).toFixed(2)); continue; }
-      var px = el.__f * s * fac;
-      if (fac > 1) px = Math.min(24, px);
+      var base = el.__f * s;
+      var px = 6.5 + (base - 6.5) * 0.5;
+      px = Math.max(6.5, Math.min(14, px));
       el.setAttribute('font-size', (px / (k * s)).toFixed(2));
+      var maxW = el.__maxW;
+      if (maxW) {
+        var len = 0;
+        try { len = el.getComputedTextLength(); } catch (e) { len = 0; }
+        var guard = 0;
+        while (len > maxW && px > 6.2 && guard < 14) {
+          px = Math.max(6.2, px * 0.88);
+          el.setAttribute('font-size', (px / (k * s)).toFixed(2));
+          try { len = el.getComputedTextLength(); } catch (e) { break; }
+          guard++;
+        }
+        if (len > maxW) el.style.display = 'none';
+      }
     }
   }
   function clampMap() {
