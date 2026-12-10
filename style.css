@@ -737,3 +737,6 @@ html.app-hidden *,html.app-hidden *::before,html.app-hidden *::after{
 .grp .gh em{font-style:normal;font-size:10px;font-weight:600;color:#6b7787}
 .grp .gm{font-size:10.5px;color:#39424f;margin-top:3px}
 .grp .gbtns{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+
+.grp .mood{height:5px;border-radius:3px;background:rgba(31,52,74,.14);position:relative;overflow:hidden;margin-top:6px}
+.grp .mood i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#9c3b22,#e8c15a)}
