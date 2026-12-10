@@ -597,3 +597,24 @@ html.app-hidden *,html.app-hidden *::before,html.app-hidden *::after{
 #legend .sw.war{background:rgba(210,60,50,.35);border:2px solid #ffb3a6}
 #legend .sw.tint{background:linear-gradient(90deg,#7eb262,#e2ba50,#be4e3e);border:1px solid #fff4}
 #legend .sw.plain{background:rgba(255,255,255,.06);border:2px solid rgba(250,252,255,.6)}
+/* ---- item 40: one danger colour everywhere ---- */
+:root{--danger:#b8342a;--danger-2:#e2564a;--danger-bg:rgba(184,52,42,.13)}
+.tag.bad{background:linear-gradient(180deg,#c8433a,#8f2b23);border-color:#e07a70;color:#fff5f3}
+.bad,.delta.down,.big.bad{color:var(--danger)}
+.bar i.bad{background:linear-gradient(180deg,#d65348,#8f2b23)}
+.cfm-warn{color:var(--danger)}
+.c.hostile{fill:rgba(184,52,42,.24)}
+/* ---- item 39: formation blocks ---- */
+.forma{margin-top:6px}
+.frow{display:grid;grid-template-columns:70px 1fr 44px;align-items:center;gap:8px;margin-top:5px}
+.frow .fl2{font-size:13.5px;font-weight:800;color:#4a3a18}
+.frow .fv{font-size:14px;font-weight:900;color:#3d2f12;text-align:left}
+.fblocks{display:flex;gap:2px;flex-wrap:nowrap}
+.fblocks .blk{flex:1;height:13px;border-radius:2px;background:rgba(90,70,30,.14);border:1px solid rgba(90,70,30,.16)}
+.fblocks .blk.on{background:linear-gradient(180deg,#e0b95c,#a8842c);border-color:#7d6220}
+.fblocks .blk.on.low{background:linear-gradient(180deg,#d6665a,#8f2b23);border-color:#7a211a}
+.fbar{height:5px;border-radius:3px;background:rgba(90,70,30,.14);margin:3px 0 0 52px}
+.fbar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#8a6c22,#e2bd62)}
+.fbar i.bad{background:linear-gradient(90deg,#8f2b23,#d65348)}
+/* ---- item 38: a beat before a big decision lands ---- */
+#stage.brace #mapwrap{filter:brightness(.62) saturate(.75);transition:filter .1s ease}
