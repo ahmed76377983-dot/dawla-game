@@ -512,7 +512,7 @@ window.UI = (function () {
       var clearWs = (el.__clearW || 0) * kk;
       var maxHs = (el.__boxH || 0) * kk;
       var boxWs = (el.__boxW || 0) * kk;
-      var big = (el.__rank !== undefined && el.__rank < 6);
+      var big = (el.__rank !== undefined && el.__rank < 8);
       var allowW = big ? Math.min(boxWs * 0.85, Math.max(clearWs, boxWs * 0.75)) : clearWs * 0.60;
       el.setAttribute('font-size', (16 / kk).toFixed(2));
       var len = 0;
