@@ -536,3 +536,6 @@ body.day .row .m{color:#5c4a26}
   background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='200' height='200' filter='url(%23n)' opacity='.55'/></svg>");
   mix-blend-mode:overlay}
 #maplayer{filter:drop-shadow(0 0 1.7px rgba(150,215,255,.45))}
+/* ---- item 16: nothing animates while the app is in the background ---- */
+html.app-hidden *,html.app-hidden *::before,html.app-hidden *::after{
+  animation-play-state:paused !important;transition:none !important}
