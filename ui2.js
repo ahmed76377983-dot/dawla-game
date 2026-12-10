@@ -738,7 +738,7 @@ window.UI = (function () {
     nudgeLabels();
     scaleLabels(mz.k);
     frameHome(Math.max(620, Math.round(1920 * window.innerHeight / window.innerWidth)));
-    if (window.requestAnimationFrame) requestAnimationFrame(function () { if (document.fonts && document.fonts.status === 'loading') scaleLabels(mz.k); });
+    if (window.requestAnimationFrame) requestAnimationFrame(function () { scaleLabels(mz.k); });
   }
   function buildMap() {
     renderMapSvg();
