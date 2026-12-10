@@ -518,6 +518,79 @@ window.G = (function () {
         S.rel[iso] = clamp(rel(iso) + 9, -100, 100);
         note('افتتحت سفارة في ' + nm, 'good');
         return { ok: true, msg: 'تم افتتاح سفارة في ' + nm + ' — العلاقة +9' };
+      case 'openvote': {
+        if (!S.d.org || !S.d.org[iso]) return { ok: false, msg: 'لست عضواً في هذه الكتلة' };
+        if (!spend(1)) return noOrders();
+        openVote(iso);
+        return { ok: true, msg: 'فتحت تصويتاً في الكتلة' };
+      }
+      case 'lobby': {
+        if (!S.vote) return { ok: false, msg: 'لا يوجد تصويت مفتوح' };
+        var mm = null;
+        S.vote.members.forEach(function (m) { if (m.iso === iso) mm = m; });
+        if (!mm) return { ok: false, msg: 'ليست عضواً في هذه الكتلة' };
+        if (S.res.budget < 3) return { ok: false, msg: 'الميزانية لا تكفي (3 مليار)' };
+        if (!spend(1)) return noOrders();
+        S.res.budget -= 3;
+        var p = 0.35 + rel(iso) / 260 + S.spy.level * 0.05;
+        if (Math.random() < p) {
+          mm.lean = clamp(mm.lean + 1, -2, 2);
+          mm.courted++;
+          return { ok: true, msg: 'استملت ' + nm + ' — موقفه الآن ' + (mm.lean > 0 ? 'معك' : mm.lean < 0 ? 'ضدك' : 'متردد') };
+        }
+        return { ok: true, msg: nm + ' أخذ المال ولم يلتزم بشيء' };
+      }
+      case 'castvote': {
+        if (!S.vote || S.vote.result) return { ok: false, msg: 'لا يوجد تصويت جاهز' };
+        if (!spend(1)) return noOrders();
+        var tl = voteTally();
+        var res = S.vote.res;
+        S.vote.result = tl.pass ? 'pass' : 'fail';
+        var mlist = S.vote.members.map(function (m) { return m.iso; });
+        if (res === 'condemn') {
+          if (tl.pass) {
+            S.res.popularity = clamp(S.res.popularity - 5, 0, 100);
+            S.sanction = (S.sanction || 0) + 1;
+            mlist.forEach(function (i) { S.rel[i] = clamp(rel(i) - 6, -100, 100); });
+            note('أصدرت الكتلة قرار إدانة ضدك', 'bad');
+            return { ok: true, msg: 'القرار مرّ: إدانة — شعبية -5 وعقوبات +1' };
+          }
+          S.res.popularity = clamp(S.res.popularity + 3, 0, 100);
+          mlist.forEach(function (i) { S.rel[i] = clamp(rel(i) + 2, -100, 100); });
+          note('فشل قرار الإدانة ضدك', 'good');
+          return { ok: true, msg: 'سقط القرار — شعبية +3' };
+        }
+        if (tl.pass) {
+          S.res.budget += 8;
+          mlist.forEach(function (i) { S.rel[i] = clamp(rel(i) + 4, -100, 100); });
+          note('الكتلة أقرّت قرار دعم', 'good');
+          return { ok: true, msg: 'القرار مرّ: دعم — +8 مليار وعلاقات +4' };
+        }
+        return { ok: true, msg: 'سقط قرار الدعم — لا شيء هذه المرة' };
+      }
+      case 'negotiate': {
+        var gi2 = parseInt(iso, 10), gp2 = S.groups[gi2];
+        if (!gp2) return { ok: false, msg: 'لا يوجد تنظيم بهذا الرقم' };
+        var dc = 8 + Math.round(gp2.s * 0.25);
+        if (S.res.budget < dc) return { ok: false, msg: 'الميزانية لا تكفي (' + dc + ' مليار)' };
+        if (!spend(1)) return noOrders();
+        S.res.budget -= dc;
+        gp2.mood = clamp(gp2.mood + 35, 0, 100);
+        gp2.s = clamp(gp2.s - 10, 0, 100);
+        S.unrest = clamp(S.unrest - 3, 0, 100);
+        note('تفاوض مع ' + gp2.n, 'mid');
+        return { ok: true, msg: 'اتفاق مع ' + gp2.n + ': قوّتهم -10 وسخط -3 مقابل ' + dc + ' مليار' };
+      }
+      case 'refuse': {
+        var gi3 = parseInt(iso, 10), gp3 = S.groups[gi3];
+        if (!gp3) return { ok: false, msg: 'لا يوجد تنظيم بهذا الرقم' };
+        gp3.mood = clamp(gp3.mood - 25, 0, 100);
+        gp3.s = clamp(gp3.s + 6, 0, 100);
+        S.res.popularity = clamp(S.res.popularity + 2, 0, 100);
+        S.unrest = clamp(S.unrest + 1.5, 0, 100);
+        note('رفضت مطالب ' + gp3.n, 'mid');
+        return { ok: true, msg: 'رفضت مطالب ' + gp3.n + ' — قوّتهم +6 وشعبيتك +2' };
+      }
       case 'signctr': {
         var off = null;
         (S.ctrOffers || []).forEach(function (o) { if (o.iso === iso) off = o; });
@@ -1142,6 +1215,86 @@ window.G = (function () {
   function noOrders() { return { ok: false, msg: 'لا توجد نقاط أوامر — أنهِ الشهر أولاً' }; }
 
   /* ------------------------------ نهاية الشهر ------------------------------ */
+  /* ================= 45: تصويت الكتل ================= */
+  var ORG_MEMBERS = {
+    arab: ['SA', 'AE', 'KW', 'QA', 'JO', 'IQ', 'SY', 'DZ', 'LY', 'SD', 'MA', 'TN', 'OM', 'LB'],
+    au: ['DZ', 'LY', 'SD', 'ET', 'NG', 'ZA', 'KE', 'TN', 'MA', 'GH', 'CM', 'UG'],
+    brics: ['CN', 'RU', 'IN', 'BR', 'ZA']
+  };
+  var BIG = ['SA', 'AE', 'DZ', 'LY', 'SD', 'ET', 'NG', 'ZA', 'CN', 'RU', 'IN', 'BR', 'IQ'];
+  function orgMembers(orgId) {
+    return (ORG_MEMBERS[orgId] || []).filter(function (i) { return i !== S.me; });
+  }
+  function leanOf(iso) {
+    var r = rel(iso);
+    return r > 45 ? 2 : r > 20 ? 1 : r > -15 ? 0 : -2;
+  }
+  function openVote(orgId) {
+    S.vote = {
+      org: orgId, turn: S.turn, result: null,
+      res: (Object.keys(S.d.war).length || S.sanction) ? 'condemn' : 'support',
+      members: orgMembers(orgId).map(function (iso) {
+        return { iso: iso, w: BIG.indexOf(iso) >= 0 ? 2 : 1, lean: leanOf(iso), courted: 0 };
+      })
+    };
+    return S.vote;
+  }
+  function voteTally() {
+    if (!S.vote) return null;
+    var yes = 0, no = 0, ab = 0, tot = 0;
+    S.vote.members.forEach(function (m) {
+      tot += m.w;
+      if (m.lean > 0) yes += m.w; else if (m.lean < 0) no += m.w; else ab += m.w;
+    });
+    return { yes: yes, no: no, ab: ab, tot: tot, pass: yes > no };
+  }
+
+  /* ================= 46: التنظيمات المسلحة ================= */
+  var GNAMES = ['حركة الفجر الصاعد', 'جبهة الدلتا المسلحة', 'كتائب الصعيد', 'جماعة أنصار الحدود',
+    'ميليشيا الواحات', 'تنظيم الساحل الغربي', 'حركة شباب الغضب', 'جيش التحرير المحلي'];
+  var GLEADS = ['أبو أنس', 'سيف الدين', 'حمزة القاضي', 'مروان الأسمر', 'ياسين الشرقاوي',
+    'عبد الله الحاج', 'سالم التونسي', 'كريم الفيومي'];
+  var GDEM = [
+    { id: 'pay', n: 'دفعة مالية شهرية', cost: 12 },
+    { id: 'release', n: 'إطلاق سراح معتقلين', cost: 6 },
+    { id: 'power', n: 'مقاعد في الحكومة', cost: 0 },
+    { id: 'land', n: 'حكم ذاتي في مناطقهم', cost: 0 }
+  ];
+  function spawnGroup(why) {
+    var used = S.groups.map(function (g) { return g.n; });
+    var pool = GNAMES.filter(function (n) { return used.indexOf(n) < 0; });
+    if (!pool.length) pool = GNAMES;
+    var nm = pick(pool), ld = pick(GLEADS), dm = pick(GDEM);
+    var g = { n: nm, lead: ld, s: ri(20, 42), dem: dm.id, demn: dm.n, mood: 35, since: S.turn,
+      why: why || 'السخط', acted: 0 };
+    S.groups.push(g);
+    return g;
+  }
+  function groupTick() {
+    var out = [];
+    if (!S.groups) S.groups = [];
+    S.groups.forEach(function (g) {
+      if (g.lead == null) {
+        g.lead = pick(GLEADS); g.dem = pick(GDEM).id;
+        GDEM.forEach(function (d) { if (d.id === g.dem) g.demn = d.n; });
+        g.mood = 35; g.since = S.turn; g.acted = 0;
+      }
+      if (!g.mood) g.mood = 35;
+      g.s = clamp(g.s + (S.unrest > 55 ? 2.2 : 0.6) + (g.mood < 30 ? 1.4 : -0.4) + rnd(-1, 1), 0, 100);
+      if (g.mood >= 65) g.s = clamp(g.s - 1.2, 0, 100);
+      g.mood = clamp(g.mood - 0.8, 0, 100);
+      if (g.s > 62 && S.turn - (g.acted || 0) > 4) {
+        g.acted = S.turn;
+        var dmg = Math.round(g.s * 0.08 * 10) / 10;
+        S.res.budget -= dmg;
+        S.unrest = clamp(S.unrest + 2.5, 0, 100);
+        out.push(g.n + ' نفّذت عملية: خسائر ' + dmg + ' مليار وسخط +2.5');
+        note(g.n + ' تشنّ عملية', 'bad');
+      }
+    });
+    return out;
+  }
+
   /* ================= 42: رؤساء المنافسين ================= */
   var LEADERS = {
     SA: 'خالد بن سلمان', TR: 'مراد يلدز', IR: 'علي رضا فتحي', US: 'روبرت هارتمان', RU: 'فيكتور سوكولوف',
@@ -1513,11 +1666,9 @@ window.G = (function () {
     fx.biz = clamp(fx.biz + (S.taxRate === 2 ? -1.6 : (S.taxRate === 0 ? 0.9 : 0)) + (S.min.trade - 1) * 0.5 + rnd(-1, 1), 0, 100);
     fx.clergy = clamp(fx.clergy + (S.min.laws - 1) * 0.5 + (S.res.popularity > 60 ? 0.4 : -0.3) + rnd(-1, 1), 0, 100);
     if (S.unrest > 60 && S.groups.length < 3 && Math.random() < 0.3) {
-      var gn = pick(['جماعة مسلحة في سيناء', 'خلايا مسلحة في الصعيد',
-        'ميليشيا على الحدود الغربية', 'جماعة مسلحة في الدلتا']);
-      S.groups.push({ n: gn, s: ri(20, 45) });
-      g3.push('ظهرت ' + gn + ' بسبب السخط');
-      note('ظهور ' + gn, 'bad');
+      var gn = spawnGroup('السخط');
+      g3.push('ظهرت ' + gn.n + ' بقيادة ' + gn.lead + ' — تطالب بـ' + gn.demn);
+      note('ظهور ' + gn.n, 'bad');
     }
     if (S.groups.length) {
       var gcost2 = 0;
@@ -1708,6 +1859,9 @@ window.G = (function () {
       g8.push('نهاية الحقبة: ' + S.goals.length + ' من ' + GOALS.length + ' أهداف');
     }
 
+    var grpActs = [];
+    try { grpActs = groupTick(); } catch (eG) {}
+    grpActs.forEach(function (x) { g7.push(x); });
     var ldActs = [], ctrRep = { delivered: [], broke: [] };
     try { ldActs = leaderTick(); } catch (eL) {}
     try { ctrRep = ctrTick(); } catch (eC) {}
@@ -1761,6 +1915,7 @@ window.G = (function () {
     act: act, endMonth: endMonth, nameOf: nameOf, stats: stats, rel: rel,
     strength: strength, flag: flag, clamp: clamp, BUILD: BUILD, MINP: MINP, TRAITS: TRAITS,
     ACHS: ACHS, CRISES: CRISES, OPPTR: OPPTR, DECS: DECS, TECHS: TECHS, INFRA: INFRA, ERAS: ERAS, GOALS: GOALS,
-    TEMPER: TEMPER, MAJORS: MAJORS, leaderOf: leaderOf, GOODS: D.GOODS
+    TEMPER: TEMPER, MAJORS: MAJORS, leaderOf: leaderOf, GOODS: D.GOODS,
+    ORG_MEMBERS: ORG_MEMBERS, orgMembers: orgMembers, openVote: openVote, voteTally: voteTally, GDEM: GDEM
   };
 })();
