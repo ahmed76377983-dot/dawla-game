@@ -46,8 +46,8 @@ window.UI = (function () {
   ];
 
   function grp(v) { return String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
-  function fmtB(n) { if (n >= 1000) return (n / 1000).toFixed(2) + 'T'; return (Math.abs(n) >= 100 ? grp(Math.round(n)) : n.toFixed(1)) + 'B'; }
-  function fmtK(n) { if (n >= 1000) return (n / 1000).toFixed(2) + 'M'; return grp(Math.round(n)) + 'k'; }
+  function fmtB(n) { if (n >= 1000) return (n / 1000).toFixed(2).replace(/\.?0+$/, '') + 'T'; return (Math.abs(n) >= 100 ? grp(Math.round(n)) : n.toFixed(1).replace(/\.0$/, '')) + 'B'; }
+  function fmtK(n) { if (n >= 1000) return (n / 1000).toFixed(2).replace(/\.?0+$/, '') + 'M'; return grp(Math.round(n)) + 'k'; }
   function num(n) { return grp(Math.round(n)); }
   function monthName(m) { return D.MONTHS[(m - 1) % 12]; }
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
@@ -818,6 +818,9 @@ window.UI = (function () {
     function est0(v) {
       return v >= 100 ? Math.round(v / 5) * 5 : Math.max(1, Math.round(v / 10) * 10);
     }
+    function fPop(v) { return (v >= 100 ? Math.round(v) : v.toFixed(1).replace(/\.0$/, '')) + ' مليون'; }
+    function fArmy(v) { return v >= 1000 ? (Math.round(v / 100) / 10).toFixed(1).replace(/\.0$/, '') + ' مليون' : Math.round(v) + ' ألف'; }
+    function fBil(v) { return v >= 1000 ? (Math.round(v / 100) / 10).toFixed(1).replace(/\.0$/, '') + ' تريليون' : Math.round(v) + ' مليار'; }
     var CAPS = { pop: 320, army: 1600, budget: 600, debt: 600, food: 100, energy: 100, industry: 100 };
     var known = (iso === S.me || !!file);
     function bar(key, label, val, fmt) {
@@ -828,10 +831,10 @@ window.UI = (function () {
         '<b class="v' + (known ? '' : ' est') + '">' + hid(val, fmt) + '</b></div>';
     }
     h += '<div class="cstats">' +
-      bar('pop', 'السكان', c.pop, function (v) { return v >= 100 ? Math.round(v) + 'M' : v.toFixed(1) + 'M'; }) +
-      bar('army', 'الجيش', c.army, fmtK) +
-      bar('budget', 'الميزانية', c.budget, fmtB) +
-      bar('debt', 'الدين', c.debt || 0, fmtB) +
+      bar('pop', 'السكان', c.pop, fPop) +
+      bar('army', 'الجيش', c.army, fArmy) +
+      bar('budget', 'الميزانية', c.budget, fBil) +
+      bar('debt', 'الدين', c.debt || 0, fBil) +
       bar('food', 'الغذاء', c.food, num) +
       bar('energy', 'الطاقة', c.energy, num) +
       bar('industry', 'الصناعة', c.industry, num) +
@@ -2139,7 +2142,42 @@ document.addEventListener('DOMContentLoaded', function () { window.UI.init(); })
     w.addEventListener('click', function (e) { if (e.target === w) close(); });
     return w;
   }
+  /* ---------- الأرقام بالخط العربي في كل الواجهة ---------- */
+  var ARD = '٠١٢٣٤٥٦٧٨٩';
+  function arS(t) { return t.replace(/[0-9]/g, function (d) { return ARD.charAt(+d); }); }
+  function arNode(n) {
+    if (!n || n.nodeType !== 3) return;
+    var p = n.parentNode; if (!p) return;
+    var tn = p.nodeName;
+    if (tn === 'SCRIPT' || tn === 'STYLE' || tn === 'INPUT' || tn === 'TEXTAREA' || p.isContentEditable) return;
+    var v = n.nodeValue;
+    if (!/[0-9]/.test(v)) return;
+    n.nodeValue = arS(v);
+  }
+  function arTree(root) {
+    if (!root) return;
+    if (root.nodeType === 3) { arNode(root); return; }
+    if (!root.querySelectorAll) return;
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), list = [], n;
+    while ((n = w.nextNode())) list.push(n);
+    for (var i = 0; i < list.length; i++) arNode(list[i]);
+  }
+  function arStart() {
+    arTree(document.body);
+    var obs = new MutationObserver(function (ms) {
+      for (var i = 0; i < ms.length; i++) {
+        var m = ms[i];
+        if (m.type === 'characterData') { arNode(m.target); continue; }
+        for (var j = 0; j < m.addedNodes.length; j++) {
+          var nd = m.addedNodes[j];
+          if (nd.nodeType === 3) arNode(nd); else arTree(nd);
+        }
+      }
+    });
+    obs.observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
   ready(function () {
+    try { arStart(); } catch (e) {}
     document.addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('[data-a]') : null;
       if (!b || b.getAttribute('data-ok') === '1') return;
