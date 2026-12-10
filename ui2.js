@@ -492,7 +492,7 @@ window.UI = (function () {
       var clearWs = (el.__clearW || 0) * kk;
       var maxHs = (el.__boxH || 0) * kk;
       var boxWs = (el.__boxW || 0) * kk;
-      var big = boxWs > 70;
+      var big = ((el.__boxW || 0) * (el.__boxH || 0) * kk * kk) > 12000;
       var allowW = big ? Math.min(boxWs * 0.78, Math.max(clearWs, boxWs * 0.70)) : clearWs * 0.60;
       el.setAttribute('font-size', (16 / kk).toFixed(2));
       var len = 0;
