@@ -198,6 +198,11 @@ window.UI = (function () {
       '<div class="fl">يناير 2027. الخزينة في يدك، والشعب يراقب كل قرار.<br>اختر الدولة التي ستحكمها.</div>' +
       '<div class="grid">' + D.PLAY.map(shield).join('') + '</div>' +
       '<div class="info" id="bootinfo">' + infoFor(sel) + '</div>' +
+      '<div class="crest" aria-hidden="true">' +
+      '<svg viewBox="0 0 100 100"><path d="M50 4 90 26v48L50 96 10 74V26z" fill="none" stroke="#e8c15a" stroke-width="3"/>' +
+      '<path d="M50 16 80 32v36L50 84 20 68V32z" fill="none" stroke="#b98f2e" stroke-width="1.6"/>' +
+      '<path d="M50 34l6.5 13.5L71 50l-10 10 2.5 14.5L50 68l-13.5 6.5L39 60 29 50l14.5-2.5z" fill="#e8c15a" opacity=".92"/></svg>' +
+      '<span class="sweep"></span></div>' +
       '<button class="go" data-boot="go">ابدأ الحكم</button></div>';
     ov.addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('[data-boot]') : null;
@@ -1544,24 +1549,69 @@ window.UI = (function () {
   window.__buzz = buzz;
 
   var AC = null;
+  var noiseBuf = null;
+  function noise() {
+    if (noiseBuf) return noiseBuf;
+    var n = Math.floor(AC.sampleRate * 0.35);
+    noiseBuf = AC.createBuffer(1, n, AC.sampleRate);
+    var d = noiseBuf.getChannelData(0);
+    for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    return noiseBuf;
+  }
   function sfx(kind) {
     var st = (G.state() || {}).set || {};
     if (!st.sound) return;
     try {
       if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
-      var now = AC.currentTime;
-      var notes = kind === 'medal' ? [523, 659, 784, 1047] : (kind === 'month' ? [392, 523] : [660]);
-      notes.forEach(function (f, i) {
-        var o = AC.createOscillator(), g = AC.createGain();
-        o.type = 'triangle';
-        o.frequency.value = f;
-        var t0 = now + i * 0.08;
-        g.gain.setValueAtTime(0.0001, t0);
-        g.gain.exponentialRampToValueAtTime(0.12, t0 + 0.01);
-        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.18);
-        o.connect(g); g.connect(AC.destination);
-        o.start(t0); o.stop(t0 + 0.2);
-      });
+      if (AC.state === 'suspended') AC.resume();
+      var now = AC.currentTime, i, t0, o, g, f, src, bp;
+      if (kind === 'paper') {                       /* rustle of paper */
+        src = AC.createBufferSource(); src.buffer = noise();
+        bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 0.7;
+        g = AC.createGain();
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.exponentialRampToValueAtTime(0.075, now + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+        src.connect(bp); bp.connect(g); g.connect(AC.destination);
+        src.start(now); src.stop(now + 0.2);
+        return;
+      }
+      if (kind === 'month') {                       /* low brass swell */
+        [98, 147, 196].forEach(function (fq, k) {
+          o = AC.createOscillator(); g = AC.createGain();
+          o.type = 'sawtooth'; o.frequency.value = fq;
+          var lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900;
+          t0 = now + k * 0.03;
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.exponentialRampToValueAtTime(0.09, t0 + 0.22);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.85);
+          o.connect(lp); lp.connect(g); g.connect(AC.destination);
+          o.start(t0); o.stop(t0 + 0.9);
+        });
+        return;
+      }
+      if (kind === 'medal') {                       /* rising arpeggio */
+        [523, 659, 784, 1047].forEach(function (fq, k) {
+          o = AC.createOscillator(); g = AC.createGain();
+          o.type = 'triangle'; o.frequency.value = fq;
+          t0 = now + k * 0.085;
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.exponentialRampToValueAtTime(0.11, t0 + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.24);
+          o.connect(g); g.connect(AC.destination);
+          o.start(t0); o.stop(t0 + 0.26);
+        });
+        return;
+      }
+      /* soft click: a very short filtered tick */
+      src = AC.createBufferSource(); src.buffer = noise();
+      bp = AC.createBiquadFilter(); bp.type = 'highpass'; bp.frequency.value = 1500;
+      g = AC.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(0.05, now + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
+      src.connect(bp); bp.connect(g); g.connect(AC.destination);
+      src.start(now); src.stop(now + 0.06);
     } catch (e) {}
   }
   window.__sfx = sfx;
@@ -1622,45 +1672,83 @@ window.UI = (function () {
 
   function shareReport(rep) {
     try {
+      var W = 1080, H = 1350;
       var c = document.createElement('canvas');
-      c.width = 1080; c.height = 1080;
+      c.width = W; c.height = H;
       var x = c.getContext('2d');
-      var g = x.createLinearGradient(0, 0, 0, 1080);
-      g.addColorStop(0, '#123152'); g.addColorStop(1, '#081726');
-      x.fillStyle = g; x.fillRect(0, 0, 1080, 1080);
-      x.strokeStyle = '#d8b45a'; x.lineWidth = 10; x.strokeRect(26, 26, 1028, 1028);
       x.direction = 'rtl'; x.textAlign = 'right';
-      x.fillStyle = '#ffe9a8'; x.font = 'bold 62px TW, sans-serif';
-      x.fillText('تقرير ' + monthName(rep.m) + ' ' + rep.y, 1000, 150);
-      x.fillStyle = '#e6eef7'; x.font = 'bold 38px TW, sans-serif';
-      x.fillText(rep.event.h, 1000, 235);
-      var y = 330;
-      rep.lines.forEach(function (l) {
-        x.fillStyle = l.tone === 'dn' ? '#ff9d8a' : '#a8e58a';
-        x.font = 'bold 36px TW, sans-serif';
-        x.fillText(l.t + '   ' + l.v, 1000, y);
-        y += 62;
-      });
-      if (rep.g8 && rep.g8.length) {
-        x.fillStyle = '#cfe2f4'; x.font = 'bold 30px TW, sans-serif';
-        x.fillText(rep.g8[0], 1000, y + 24);
-        y += 60;
+      x.fillStyle = '#f7f0dc'; x.fillRect(0, 0, W, H);
+      x.fillStyle = 'rgba(120,96,50,.045)';
+      for (var yy = 0; yy < H; yy += 5) x.fillRect(0, yy, W, 1);
+      x.fillStyle = '#2f2413';
+      x.fillRect(70, 62, W - 140, 4);
+      x.fillStyle = '#241b0e';
+      x.font = 'bold 92px TW, Cairo, sans-serif';
+      x.textAlign = 'center';
+      x.fillText('صحيفة الدولة', W / 2, 172);
+      x.font = 'bold 26px TW, Cairo, sans-serif';
+      x.fillStyle = '#6b5730';
+      x.fillText('تصدر شهرياً عن ديوان الرئاسة', W / 2, 212);
+      x.fillStyle = '#2f2413'; x.fillRect(70, 232, W - 140, 2);
+      x.textAlign = 'right'; x.font = 'bold 26px TW, Cairo, sans-serif'; x.fillStyle = '#4a3a18';
+      x.fillText(monthName(rep.m) + ' ' + rep.y, W - 76, 268);
+      x.textAlign = 'left';
+      x.fillText('العدد ' + (G.state().turn + 1) + ' • صفحة واحدة', 76, 268);
+      x.fillStyle = '#2f2413'; x.fillRect(70, 284, W - 140, 6);
+      x.textAlign = 'center'; x.fillStyle = '#1e1709';
+      x.font = 'bold 58px TW, Cairo, sans-serif';
+      wrapText(x, rep.event.h, W / 2, 366, W - 200, 66);
+      var hy = 366 + (wrapText.__lines > 1 ? 66 : 0);
+      x.fillStyle = '#5a4720'; x.font = 'bold 30px TW, Cairo, sans-serif';
+      wrapText(x, rep.event.d, W / 2, hy + 58, W - 240, 40);
+      var ny = hy + 58 + (wrapText.__lines * 40) + 22;
+      x.fillStyle = '#2f2413'; x.fillRect(70, ny, W - 140, 2);
+      var rows = rep.lines || [];
+      var top = ny + 42, colW = (W - 200) / 2, rowH = 88;
+      for (var i = 0; i < rows.length; i++) {
+        var col = i % 2, row = Math.floor(i / 2);
+        var cx = W - 90 - col * colW, cy = top + row * rowH;
+        var l = rows[i];
+        x.textAlign = 'right';
+        x.fillStyle = '#5a4720'; x.font = 'bold 27px TW, Cairo, sans-serif';
+        x.fillText(l.t, cx, cy);
+        x.fillStyle = l.tone === 'dn' ? '#a33224' : '#2f6b32';
+        x.font = 'bold 40px TW, Cairo, sans-serif';
+        x.fillText(l.v, cx, cy + 42);
+        x.fillStyle = 'rgba(60,44,18,.25)';
+        x.fillRect(cx - colW + 24, cy - 26, 1, 70);
       }
-      if (rep.g7 && rep.g7.length) {
-        x.fillStyle = '#cfe2f4'; x.font = 'bold 28px TW, sans-serif';
-        x.fillText(rep.g7[0], 1000, y + 24);
-      }
-      x.fillStyle = '#8fa8c0'; x.font = 'bold 28px TW, sans-serif';
-      x.fillText('دولة — لعبة الرئيس', 1000, 1020);
+      x.fillStyle = '#2f2413'; x.fillRect(70, H - 118, W - 140, 2);
+      x.textAlign = 'center'; x.fillStyle = '#6b5730'; x.font = 'bold 26px TW, Cairo, sans-serif';
+      x.fillText('دولة — لعبة الرئيس', W / 2, H - 74);
       var url = c.toDataURL('image/png');
-      var a = document.createElement('a');
-      a.href = url;
-      a.download = 'dawla-' + rep.y + '-' + rep.m + '.png';
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(function () { if (a.parentNode) a.parentNode.removeChild(a); }, 800);
+      showShareImage(url, 'dawla-' + rep.y + '-' + rep.m + '.png');
       return url;
     } catch (e) { return null; }
+  }
+  function wrapText(ctx, text, x0, y0, maxW, lh) {
+    var words = String(text || '').split(' '), line = '', lines = 0;
+    for (var i = 0; i < words.length; i++) {
+      var test = line ? line + ' ' + words[i] : words[i];
+      if (ctx.measureText(test).width > maxW && line) {
+        ctx.fillText(line, x0, y0 + lines * lh);
+        lines++; line = words[i];
+      } else line = test;
+    }
+    if (line) { ctx.fillText(line, x0, y0 + lines * lh); lines++; }
+    wrapText.__lines = lines || 1;
+    return y0 + lines * lh;
+  }
+  function showShareImage(url, name) {
+    var w = document.createElement('div');
+    w.className = 'shimg';
+    w.innerHTML = '<div class="shimg-in"><img src="' + url + '" alt="تقرير الشهر">' +
+      '<div class="shimg-ft"><a class="b" download="' + name + '" href="' + url + '">احفظ الصورة</a>' +
+      '<button class="b ghost no">إغلاق</button></div></div>';
+    document.getElementById('stage').appendChild(w);
+    function close() { if (w.parentNode) w.parentNode.removeChild(w); }
+    w.querySelector('.no').addEventListener('click', close);
+    w.addEventListener('click', function (e) { if (e.target === w) close(); });
   }
   window.__shareReport = shareReport;
 
@@ -2188,6 +2276,8 @@ window.UI = (function () {
       buildMap();
       var g2 = document.querySelector('[data-boot="go"]');
       if (g2) g2.disabled = false;
+      var cr = document.querySelector('.crest');
+      if (cr) { cr.classList.add('done'); setTimeout(function () { if (cr.parentNode) cr.parentNode.removeChild(cr); }, 500); }
     };
     if (window.requestIdleCallback) window.requestIdleCallback(_build, { timeout: 1200 });
     else setTimeout(_build, 140);
