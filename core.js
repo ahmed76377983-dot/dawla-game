@@ -518,6 +518,29 @@ window.G = (function () {
         S.rel[iso] = clamp(rel(iso) + 9, -100, 100);
         note('افتتحت سفارة في ' + nm, 'good');
         return { ok: true, msg: 'تم افتتاح سفارة في ' + nm + ' — العلاقة +9' };
+      case 'signctr': {
+        var off = null;
+        (S.ctrOffers || []).forEach(function (o) { if (o.iso === iso) off = o; });
+        if (!off) return { ok: false, msg: 'لا يوجد عرض تجاري من هذه الدولة' };
+        if (!spend(1)) return noOrders();
+        S.ctr = S.ctr || [];
+        S.ctr.push({ id: 'c' + S.turn + '_' + iso + '_' + off.g, iso: off.iso, g: off.g, q: off.q,
+          p: off.p, left: off.months, pen: off.pen });
+        S.ctrOffers = (S.ctrOffers || []).filter(function (o) { return o !== off; });
+        S.rel[iso] = clamp(rel(iso) + 4, -100, 100);
+        note('عقد تجاري مع ' + nm + ': ' + off.gn, 'good');
+        return { ok: true, msg: 'عقد ' + off.gn + ' مع ' + nm + ' — ' + off.months + ' شهر' };
+      }
+      case 'breakctr': {
+        var cc = null;
+        (S.ctr || []).forEach(function (x) { if (x.id === iso) cc = x; });
+        if (!cc) return { ok: false, msg: 'لا يوجد عقد بهذا الرقم' };
+        S.res.budget -= cc.pen * 2;
+        S.rel[cc.iso] = clamp(rel(cc.iso) - 12, -100, 100);
+        S.ctr = S.ctr.filter(function (x) { return x !== cc; });
+        note('فسخت عقداً تجارياً مع ' + nameOf(cc.iso), 'bad');
+        return { ok: true, msg: 'فسخت العقد — غرامة ' + (cc.pen * 2) + ' مليار والعلاقة -12' };
+      }
       case 'pact':
         if (S.d.pact[iso]) return { ok: false, msg: 'الميثاق موقّع بالفعل' };
         if (S.res.budget < COST.pact) return { ok: false, msg: 'الميزانية لا تكفي (5 مليار)' };
@@ -1119,6 +1142,111 @@ window.G = (function () {
   function noOrders() { return { ok: false, msg: 'لا توجد نقاط أوامر — أنهِ الشهر أولاً' }; }
 
   /* ------------------------------ نهاية الشهر ------------------------------ */
+  /* ================= 42: رؤساء المنافسين ================= */
+  var LEADERS = {
+    SA: 'خالد بن سلمان', TR: 'مراد يلدز', IR: 'علي رضا فتحي', US: 'روبرت هارتمان', RU: 'فيكتور سوكولوف',
+    CN: 'لي جيان', DE: 'أنيا شتراوس', FR: 'إيميل بيكار', GB: 'ريتشارد هيل', IL: 'دافيد باروخ',
+    DZ: 'يوسف بن علي', LY: 'عمر الفيتوري', SD: 'الطيب حسن', AE: 'منصور الفلاسي', KW: 'فهد الصباح',
+    QA: 'جاسم آل ثاني', JO: 'سمير الحداد', IQ: 'حيدر الربيعي', SY: 'فادي نصار', MA: 'ليلى بن كيران',
+    TN: 'أمين الطرابلسي', IN: 'راجيف نائير', PK: 'شاهين بلوش', ET: 'آبي تكله', NG: 'تشينيدو أوكيكه',
+    ZA: 'ثاندو ماسيكو', BR: 'لوسيو فاريلا', JP: 'كيتو هاسيغاوا', IT: 'ماركو ريتشي', GR: 'نيكوس باباس',
+    ES: 'كارمن روخاس', NL: 'يفا دي فريس', CH: 'لوكا بومان'
+  };
+  var TEMPER = [
+    { id: 'hawk', n: 'صقر', d: 'يرد بقوة على أي إشارة ضعف' },
+    { id: 'dove', n: 'حمامة', d: 'يفضّل التفاوض على المواجهة' },
+    { id: 'trader', n: 'تاجر', d: 'يبيع موقفه للثمن المناسب' },
+    { id: 'volatile', n: 'متقلب', d: 'قراراته لا تُتوقع' }
+  ];
+  var MAJORS = ['SA', 'TR', 'IR', 'US', 'RU', 'CN', 'DE', 'FR', 'GB', 'IL', 'DZ', 'LY', 'SD', 'AE',
+    'KW', 'QA', 'JO', 'IQ', 'SY', 'MA', 'TN', 'IN', 'PK', 'ET', 'NG', 'ZA', 'BR', 'JP', 'IT', 'GR', 'ES'];
+  function lh(iso) { var h = 0; for (var i = 0; i < iso.length; i++) h = (h * 31 + iso.charCodeAt(i)) % 9973; return h; }
+  function leaderOf(iso) {
+    if (!S.ld) S.ld = {};
+    if (!S.ld[iso]) {
+      var h = lh(iso);
+      S.ld[iso] = { n: LEADERS[iso] || ('رئيس ' + nameOf(iso)), t: h % 4, mood: 0,
+        mem: { war: 0, aid: 0, emb: 0, snub: 0 }, last: S.turn, act: '', actAt: -9 };
+    }
+    return S.ld[iso];
+  }
+  function leaderTick() {
+    var out = [];
+    MAJORS.forEach(function (iso) {
+      if (iso === S.me) return;
+      var L = leaderOf(iso);
+      if (S.d.war[iso]) L.mem.war = 3;
+      if (S.d.aid[iso]) L.mem.aid = 2;
+      if (S.d.embargo[iso]) L.mem.emb = 2;
+      Object.keys(L.mem).forEach(function (k) { if (L.mem[k] > 0 && Math.random() < 0.2) L.mem[k]--; });
+      if ((S.turn - L.last) < (3 + (lh(iso) % 4))) return;
+      L.last = S.turn;
+      var r = rel(iso), T = TEMPER[L.t], roll = Math.random(), act;
+      if (L.mem.war > 0 && r < 15) act = 'threat';
+      else if (T.id === 'hawk') act = r < 25 ? 'threat' : (roll < 0.45 ? 'demand' : 'warm');
+      else if (T.id === 'dove') act = r > 60 ? 'warm' : (roll < 0.6 ? 'warm' : 'demand');
+      else if (T.id === 'trader') act = (S.res.budget > 40 && roll < 0.5) ? 'demand' : 'warm';
+      else act = roll < 0.34 ? 'threat' : (roll < 0.67 ? 'warm' : 'snub');
+      var nm = nameOf(iso), line, tone = 'mid', d = 0;
+      if (act === 'warm') {
+        d = ri(5, 9); if (L.mem.aid) d += 3;
+        line = L.n + ' يمدّ يده: مبعوث يريد تهدئة مع ' + nm + ' (+' + d + ')';
+        tone = 'good';
+      } else if (act === 'demand') {
+        d = -1;
+        line = L.n + ' يطلب دعماً مالياً معلناً من ' + nm + ' مقابل تهدئة مؤقتة';
+      } else if (act === 'threat') {
+        d = -ri(5, 10); if (L.mem.emb) d -= 3;
+        line = L.n + ' يهدّد علناً بسبب موقفك من ' + nm + ' (' + d + ')';
+        tone = 'bad';
+      } else {
+        d = -ri(3, 6);
+        line = L.n + ' يرفض استقبال سفيرك في ' + nm + ' (' + d + ')';
+        tone = 'bad';
+      }
+      S.rel[iso] = clamp(rel(iso) + d, -100, 100);
+      L.mood = clamp((L.mood || 0) + d * 2, -100, 100);
+      L.act = line; L.actAt = S.turn;
+      out.push({ iso: iso, name: L.n, act: act, line: line, tone: tone });
+    });
+    return out;
+  }
+
+  /* ================= 44: عقود التجارة ================= */
+  function ctrTick() {
+    var out = [], broke = [];
+    if (!S.ctr) S.ctr = [];
+    S.ctr.forEach(function (c) {
+      var g = null;
+      D.GOODS.forEach(function (x) { if (x.id === c.g) g = x; });
+      if (!g) { c.left = 0; return; }
+      if (S.res[g.res] >= 8) {
+        S.res[g.res] = clamp(S.res[g.res] - 3, 0, 100);
+        var pay = Math.round(c.q * c.p * 0.1 * 10) / 10;
+        S.res.budget += pay;
+        c.left--;
+        S.rel[c.iso] = clamp(rel(c.iso) + 1, -100, 100);
+        out.push({ t: 'عقد ' + g.name + ' مع ' + nameOf(c.iso), v: '+' + pay.toFixed(1) + ' مليار', tone: 'up',
+          r: 'متبقي ' + c.left + ' شهر' });
+      } else {
+        S.res.budget -= c.pen;
+        S.rel[c.iso] = clamp(rel(c.iso) - 7, -100, 100);
+        broke.push('تعثّر عقد ' + g.name + ' مع ' + nameOf(c.iso) + ': غرامة ' + c.pen + ' مليار وثقة مفقودة');
+        note('تعثّر عقد تجاري مع ' + nameOf(c.iso), 'bad');
+        c.left = 0;
+      }
+    });
+    S.ctr = S.ctr.filter(function (c) { return c.left > 0; });
+    S.ctrOffers = [];
+    var cands = Object.keys(S.rel).filter(function (i) { return rel(i) >= 0 && !S.d.war[i]; });
+    for (var k = 0; k < 2 && cands.length; k++) {
+      var iso = pick(cands), g2 = pick(D.GOODS);
+      S.ctrOffers.push({ iso: iso, g: g2.id, gn: g2.name, q: ri(6, 14),
+        p: Math.round(rnd(1.2, 2.6) * 10) / 10, months: ri(4, 9), pen: ri(3, 9) });
+    }
+    return { delivered: out, broke: broke };
+  }
+
   function endMonth() {
     var lines = [];
     var m = S.min;
@@ -1580,8 +1708,16 @@ window.G = (function () {
       g8.push('نهاية الحقبة: ' + S.goals.length + ' من ' + GOALS.length + ' أهداف');
     }
 
+    var ldActs = [], ctrRep = { delivered: [], broke: [] };
+    try { ldActs = leaderTick(); } catch (eL) {}
+    try { ctrRep = ctrTick(); } catch (eC) {}
+    ctrRep.delivered.forEach(function (d) { lines.push(d); });
+    ctrRep.broke.forEach(function (b) { g7.push(b); });
+    ldActs.forEach(function (a) { reactions.push(a.line); });
+
     var rep = {
       m: S.m, y: S.y, lines: lines, reactions: reactions, g3: g3, g6: g6, g7: g7, g8: g8,
+      leaders: ldActs, ctr: ctrRep.delivered,
       era: S.era || 0, rank: S.rank || 0,
       ind: { unemp: S.ind.unemp, infl: S.ind.infl, sec: S.ind.sec, appr: S.ind.appr },
       decs: S.decs.slice(),
@@ -1624,6 +1760,7 @@ window.G = (function () {
     newGame: newGame, load: load, save: save, reset: reset, state: state,
     act: act, endMonth: endMonth, nameOf: nameOf, stats: stats, rel: rel,
     strength: strength, flag: flag, clamp: clamp, BUILD: BUILD, MINP: MINP, TRAITS: TRAITS,
-    ACHS: ACHS, CRISES: CRISES, OPPTR: OPPTR, DECS: DECS, TECHS: TECHS, INFRA: INFRA, ERAS: ERAS, GOALS: GOALS
+    ACHS: ACHS, CRISES: CRISES, OPPTR: OPPTR, DECS: DECS, TECHS: TECHS, INFRA: INFRA, ERAS: ERAS, GOALS: GOALS,
+    TEMPER: TEMPER, MAJORS: MAJORS, leaderOf: leaderOf, GOODS: GOODS
   };
 })();
