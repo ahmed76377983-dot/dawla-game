@@ -1138,6 +1138,10 @@ window.UI = (function () {
       '<div style="margin-top:8px"><button class="b" data-panel="imports">افتح الواردات</button></div></div>' +
       '<div class="box"><h4>المجتمع</h4><div class="s">فئات وتنظيمات مسلحة وسوق سوداء.</div>' +
       '<div style="margin-top:8px"><button class="b" data-panel="society">افتح المجتمع</button></div></div>' +
+      '<div class="box"><h4>الرسوم البيانية</h4><div class="s">ميزانية وسكان وشعبية.</div>' +
+      '<div style="margin-top:8px"><button class="b" data-panel="charts">افتح الرسوم</button></div></div>' +
+      '<div class="box"><h4>سجل القرارات</h4><div class="s">كل أمر وقرار ومتى.</div>' +
+      '<div style="margin-top:8px"><button class="b" data-panel="log">افتح السجل</button></div></div>' +
       '<div class="box"><h4>الإعدادات</h4><div class="s">سمة وصوت وسرعة وحجم نص.</div>' +
       '<div style="margin-top:8px"><button class="b" data-panel="settings">افتح الإعدادات</button></div></div>' +
       '<div class="box"><h4>شجرة البحث</h4><div class="s">تقنيات تفتح تقنيات.</div>' +
@@ -1362,6 +1366,115 @@ window.UI = (function () {
   }
   window.__buzz = buzz;
 
+  var AC = null;
+  function sfx(kind) {
+    var st = (G.state() || {}).set || {};
+    if (!st.sound) return;
+    try {
+      if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+      var now = AC.currentTime;
+      var notes = kind === 'medal' ? [523, 659, 784, 1047] : (kind === 'month' ? [392, 523] : [660]);
+      notes.forEach(function (f, i) {
+        var o = AC.createOscillator(), g = AC.createGain();
+        o.type = 'triangle';
+        o.frequency.value = f;
+        var t0 = now + i * 0.08;
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.12, t0 + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.18);
+        o.connect(g); g.connect(AC.destination);
+        o.start(t0); o.stop(t0 + 0.2);
+      });
+    } catch (e) {}
+  }
+  window.__sfx = sfx;
+
+  function chartSVG(vals, color, label) {
+    var w = 520, h = 150, pad = 8;
+    if (!vals.length) return '<div class="s">لا بيانات بعد</div>';
+    var mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals);
+    if (mx === mn) mx = mn + 1;
+    var pts = vals.map(function (v, i) {
+      var x = pad + i * (w - pad * 2) / Math.max(1, vals.length - 1);
+      var y = h - pad - (v - mn) / (mx - mn) * (h - pad * 2);
+      return Math.round(x) + ',' + Math.round(y);
+    }).join(' ');
+    return '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:150px">' +
+      '<rect x="0" y="0" width="' + w + '" height="' + h + '" fill="rgba(255,255,255,.04)"/>' +
+      '<polyline points="' + pts + '" fill="none" stroke="' + color + '" stroke-width="3" stroke-linejoin="round"/>' +
+      '</svg><div class="s">' + label + ' • الأدنى ' + Math.round(mn) + ' • الأعلى ' + Math.round(mx) + '</div>';
+  }
+
+  PANELS.charts = function () {
+    var S = G.state();
+    var h = S.hist || [];
+    var body = '<div class="hint">آخر ' + h.length + ' شهراً من الحكم.</div>';
+    body += '<div class="box"><h4>' + ico('bank') + ' الميزانية</h4>' +
+      chartSVG(h.map(function (x) { return x.b; }), '#ffd24a', 'مليار') + '</div>';
+    body += '<div class="box"><h4>' + ico('people') + ' السكان</h4>' +
+      chartSVG(h.map(function (x) { return x.p; }), '#7fc4ff', 'مليون') + '</div>';
+    body += '<div class="box"><h4>' + ico('heart') + ' الشعبية</h4>' +
+      chartSVG(h.map(function (x) { return x.pop; }), '#a8e58a', 'بالمئة') + '</div>';
+    sheet('الرسوم البيانية', 'ميزانية وسكان وشعبية', body);
+  };
+
+  PANELS.log = function () {
+    var S = G.state();
+    var lg = S.log || [];
+    var body = '<div class="hint">كل أمر وقرار سجّلته، الأحدث أولاً.</div>';
+    if (!lg.length) body += '<div class="box"><div class="s">السجل فارغ — كل أمر تنفذه يظهر هنا.</div></div>';
+    body += '<div class="grid2">';
+    lg.slice(0, 40).forEach(function (e) {
+      body += '<div class="box"><h4>' + monthName(e.m) + ' ' + e.y + '</h4><div class="s">' + e.t + '</div></div>';
+    });
+    body += '</div>';
+    sheet('سجل القرارات', 'ما فعلته ومتى', body);
+  };
+
+  function shareReport(rep) {
+    try {
+      var c = document.createElement('canvas');
+      c.width = 1080; c.height = 1080;
+      var x = c.getContext('2d');
+      var g = x.createLinearGradient(0, 0, 0, 1080);
+      g.addColorStop(0, '#123152'); g.addColorStop(1, '#081726');
+      x.fillStyle = g; x.fillRect(0, 0, 1080, 1080);
+      x.strokeStyle = '#d8b45a'; x.lineWidth = 10; x.strokeRect(26, 26, 1028, 1028);
+      x.direction = 'rtl'; x.textAlign = 'right';
+      x.fillStyle = '#ffe9a8'; x.font = 'bold 62px TW, sans-serif';
+      x.fillText('تقرير ' + monthName(rep.m) + ' ' + rep.y, 1000, 150);
+      x.fillStyle = '#e6eef7'; x.font = 'bold 38px TW, sans-serif';
+      x.fillText(rep.event.h, 1000, 235);
+      var y = 330;
+      rep.lines.forEach(function (l) {
+        x.fillStyle = l.tone === 'dn' ? '#ff9d8a' : '#a8e58a';
+        x.font = 'bold 36px TW, sans-serif';
+        x.fillText(l.t + '   ' + l.v, 1000, y);
+        y += 62;
+      });
+      if (rep.g8 && rep.g8.length) {
+        x.fillStyle = '#cfe2f4'; x.font = 'bold 30px TW, sans-serif';
+        x.fillText(rep.g8[0], 1000, y + 24);
+        y += 60;
+      }
+      if (rep.g7 && rep.g7.length) {
+        x.fillStyle = '#cfe2f4'; x.font = 'bold 28px TW, sans-serif';
+        x.fillText(rep.g7[0], 1000, y + 24);
+      }
+      x.fillStyle = '#8fa8c0'; x.font = 'bold 28px TW, sans-serif';
+      x.fillText('دولة — لعبة الرئيس', 1000, 1020);
+      var url = c.toDataURL('image/png');
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'dawla-' + rep.y + '-' + rep.m + '.png';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { if (a.parentNode) a.parentNode.removeChild(a); }, 800);
+      return url;
+    } catch (e) { return null; }
+  }
+  window.__shareReport = shareReport;
+
   PANELS.settings = function () {
     var S = G.state();
     var st = S.set || {};
@@ -1396,6 +1509,9 @@ window.UI = (function () {
       '<div style="display:flex;gap:8px;margin-top:8px">' +
       '<button class="b ghost" data-a="save">احفظ الآن</button>' +
       '<button class="b ghost" data-a="continue">متابعة من الحفظ</button></div></div>';
+    body += '<div class="box" style="margin-top:10px"><h4>' + ico('info') + ' الشرح الأول</h4>' +
+      '<div class="s">جولة قصيرة على الموارد والخريطة وإنهاء الشهر.</div>' +
+      '<div style="margin-top:8px"><button class="b ghost" data-a="tour">شاهد الشرح</button></div></div>';
     body += '<div class="box" style="margin-top:10px"><h4>' + ico('chat') + ' اللغة</h4>' +
       '<div class="s">العربية هي لغة اللعبة حالياً. الإنجليزية في تحديث لاحق.</div></div>';
     sheet('الإعدادات', 'سمة وصوت وسرعة', body);
@@ -1594,6 +1710,7 @@ window.UI = (function () {
   /* ------------------------------- نهاية الشهر ------------------------------- */
   function doEndMonth() {
     var rep = G.endMonth();
+    if (window.__sfx) window.__sfx('month');
     curPanel = null;
     var h = '<div class="hd"><span class="t">تقرير ' + monthName(rep.m) + ' ' + rep.y + '</span>' +
       '<span class="sub">شهر انتهى</span><span class="ord">' + ico('star') + ' ' + G.state().orders + '/3 نقاط جديدة</span>' +
@@ -1623,7 +1740,9 @@ window.UI = (function () {
     }
     h += '<div class="box"><h4>الخزينة</h4><div class="s">كانت ' + fmtB(rep.budgetBefore) +
       ' — أصبحت ' + fmtB(rep.budgetAfter) + '</div></div>';
-    h += '<div style="text-align:center;margin-top:6px"><button class="b" data-close="sheet" style="font-size:18px;padding:10px 40px">تم</button></div>';
+    h += '<div style="text-align:center;margin-top:6px;display:flex;gap:10px;justify-content:center">' +
+      '<button class="b ghost" data-a="share" style="font-size:18px;padding:10px 26px">شارك كصورة</button>' +
+      '<button class="b" data-close="sheet" style="font-size:18px;padding:10px 40px">تم</button></div>';
     h += '</div>';
     sheetEl.innerHTML = h;
     sheetEl.style.display = 'flex';
@@ -1658,6 +1777,8 @@ window.UI = (function () {
 
   function handleAction(a, iso) {
     if (a === 'save') { G.save(); toast('تم الحفظ'); return; }
+    if (a === 'tour') { closeSheet(); setTimeout(function () { showTour(0); }, 120); return; }
+    if (a === 'share') { var lr = G.state().last; if (lr) { shareReport(lr); toast('تم إنشاء صورة التقرير'); } return; }
     if (a === 'continue') {
       G.load();
       if (window.__applySet) window.__applySet();
@@ -1681,6 +1802,13 @@ window.UI = (function () {
     if (res.msg) toast(res.msg);
     if (res.ok) {
       if (window.__buzz) window.__buzz(a === 'dec' || a === 'research' || a === 'infraup' ? 26 : 14);
+      try {
+        var S9 = G.state();
+        if (!S9.log) S9.log = [];
+        S9.log.unshift({ m: S9.m, y: S9.y, t: (res.msg || a) });
+        if (S9.log.length > 120) S9.log.pop();
+      } catch (e) {}
+      if (window.__sfx) window.__sfx('click');
       G.save();
       if (a === 'newgame') { closeSheet(); closeCard(); refresh(); return; }
       refresh();
