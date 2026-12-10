@@ -707,5 +707,5 @@ html.app-hidden *,html.app-hidden *::before,html.app-hidden *::after{
 .ldr .lm{font-size:10.5px;color:#39424f;margin-top:3px}
 .ldr .lm2{font-size:10px;color:#7a8493;margin-top:2px}
 .ldr .la{font-size:10.5px;color:#1b2430;margin-top:4px;padding-top:4px;border-top:1px dashed rgba(31,52,74,.18)}
-.ldr .mood{width:6px;height:44px;border-radius:3px;background:rgba(31,52,74,.14);position:relative;overflow:hidden;flex:0 0 6px}
-.ldr .mood i{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(180deg,#e8c15a,#9c3b22)}
+.ldr .mood{height:5px;border-radius:3px;background:rgba(31,52,74,.14);position:relative;overflow:hidden;margin-top:6px}
+.ldr .mood i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#9c3b22,#e8c15a)}
