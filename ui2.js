@@ -1392,6 +1392,7 @@ window.UI = (function () {
   function chartSVG(vals, color, label) {
     var w = 520, h = 150, pad = 8;
     if (!vals.length) return '<div class="s">لا بيانات بعد</div>';
+    if (vals.length === 1) vals = [vals[0], vals[0]];
     var mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals);
     if (mx === mn) mx = mn + 1;
     var pts = vals.map(function (v, i) {
