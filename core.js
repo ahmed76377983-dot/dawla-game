@@ -260,6 +260,7 @@ window.G = (function () {
           industry: S.res.industry, popularity: S.res.popularity }
       : stats(iso);
     var v = c.army * (0.60 + c.industry / 200) * (0.70 + c.popularity / 150);
+    if (iso === S.me && nucStep() >= 4) v *= 1.15;
     if (iso !== S.me && S.d && S.d.blockade && S.d.blockade[iso]) v *= 0.85;
     return v;
   }
@@ -1026,6 +1027,34 @@ window.G = (function () {
         note(out.join(' — '), hit ? 'mid' : 'bad');
         return { ok: true, msg: out.join(' — ') };
       }
+      case 'cintel': {
+        if (!S.spy) S.spy = { level: 1 };
+        if (spyDef() >= 4) return { ok: false, msg: 'مكافحة التجسس في أعلى مستوى' };
+        var cc = 8 + spyDef() * 5;
+        if (S.res.budget < cc) return { ok: false, msg: 'الميزانية لا تكفي (' + cc + ' مليار)' };
+        if (!spend(1)) return noOrders();
+        S.res.budget -= cc;
+        S.spy.def = spyDef() + 1;
+        note('رفع مكافحة التجسس للمستوى ' + S.spy.def, 'good');
+        return { ok: true, msg: 'مكافحة التجسس الآن المستوى ' + S.spy.def };
+      }
+      case 'nucstep': {
+        if (!S.nuc) S.nuc = { step: 0 };
+        var st0 = nucStep();
+        if (st0 >= NUC.length) return { ok: false, msg: 'وصلت آخر درجة في السلم' };
+        var stp = NUC[st0];
+        if (S.res.budget < stp.c) return { ok: false, msg: 'الميزانية لا تكفي (' + stp.c + ' مليار)' };
+        if (!spend(stp.o)) return noOrders();
+        S.res.budget -= stp.c;
+        S.nuc.step = st0 + 1;
+        S.rel = S.rel || {};
+        Object.keys(S.rel).forEach(function (k) { S.rel[k] = clamp(S.rel[k] - 4, -100, 100); });
+        if (S.nuc.step === 4) {
+          S.res.popularity = clamp(S.res.popularity + 5, 0, 100);
+          note('أعلنت الردع النووي', 'good');
+        }
+        return { ok: true, msg: 'أنجزت: ' + stp.n + ' (' + S.nuc.step + '/' + NUC.length + ')' };
+      }
       case 'intel-up': {
         if (S.spy.level >= 5) return { ok: false, msg: 'شبكة التجسس في أعلى مستوى' };
         var ic = 10 + S.spy.level * 6;
@@ -1393,6 +1422,48 @@ window.G = (function () {
       S.cf[k] = Math.max(0, S.cf[k] - 1);
       if (!S.cf[k]) delete S.cf[k];
     });
+  }
+
+  /* ================= 57: قائمة الاستخبارات ================= */
+  function spyDef() { return (S.spy && S.spy.def) || 0; }
+  function spyOdds(iso) {
+    var base = 0.52;
+    var ch = clamp(base + ((S.spy && S.spy.level) || 1) * 0.06, 0.15, 0.9);
+    var det = clamp(0.30 - ((S.spy && S.spy.level) || 1) * 0.04 - spyDef() * 0.02, 0.05, 0.5);
+    return { hit: Math.round(ch * 100), det: Math.round(det * 100) };
+  }
+  function counterTick(g) {
+    if (!S.spy) S.spy = { level: 1 };
+    var risk = Math.max(0, 0.16 - spyDef() * 0.035);
+    if (Math.random() < risk) {
+      S.res.popularity = clamp(S.res.popularity - 2, 0, 100);
+      S.res.budget -= 1.5;
+      g.push('عملية معادية انكشفت متأخرة: شعبية -2 وميزانية -1.5');
+      note('اختراق أمني: تسريب محدود', 'bad');
+    }
+  }
+
+  /* ================= 58: السلم النووي ================= */
+  var NUC = [
+    { n: 'برنامج بحث مدني', c: 18, o: 2 },
+    { n: 'منشأة تخصيب', c: 34, o: 3 },
+    { n: 'اختبار أول', c: 52, o: 3 },
+    { n: 'ردع معلن', c: 40, o: 2 }
+  ];
+  function nucStep() { return (S.nuc && S.nuc.step) || 0; }
+  function nucTick(g) {
+    if (!S.nuc) return;
+    var st = nucStep();
+    if (st < 3) return;
+    S.unrest = clamp((S.unrest || 0) + 0.8, 0, 100);
+    if (st >= 3 && Math.random() < 0.5) {
+      var k = Object.keys(S.rel);
+      for (var i = 0; i < 3; i++) {
+        var j = k[Math.floor(Math.random() * k.length)];
+        S.rel[j] = clamp(S.rel[j] - 1, -100, 100);
+      }
+      g.push('قلق دولي من برنامجك النووي: علاقات تتراجع');
+    }
   }
 
   /* ================= 50: التصنيف الائتماني ================= */
@@ -2130,6 +2201,8 @@ window.G = (function () {
     try { migTick(g6); } catch (eMg) {}
     try { logisticsTick(g7); } catch (eLg) {}
     try { cfTick(); } catch (eCf) {}
+    try { counterTick(g7); } catch (eCt) {}
+    try { nucTick(g7); } catch (eNu) {}
     try { cabTick(g7); } catch (eB) {}
     /* مظاهرات */
     if (S.unrest > 55 && Math.random() < (S.unrest - 45) / 120) {
@@ -2309,6 +2382,7 @@ window.G = (function () {
     OUTLETS: OUTLETS, outlets: outlets, outletDef: outletDef, ANAME: ANAME, MNAME: MNAME,
     PARTIES: PARTIES, parties: parties, RATINGS: RATINGS, ratingName: ratingName, LINES: LINES,
     TERNAME: TERNAME, terrainOf: terrainOf, TERRAIN: TERRAIN,
-    WGOALS: WGOALS, WGOALDESC: WGOALDESC, goalOf: goalOf, cfOf: cfOf
+    WGOALS: WGOALS, WGOALDESC: WGOALDESC, goalOf: goalOf, cfOf: cfOf,
+    NUC: NUC, nucStep: nucStep, spyDef: spyDef, spyOdds: spyOdds
   };
 })();
