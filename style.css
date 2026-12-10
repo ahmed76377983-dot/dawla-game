@@ -691,3 +691,21 @@ html.app-hidden *,html.app-hidden *::before,html.app-hidden *::after{
 .dlock{padding:9px 11px;border-radius:10px;border:1px dashed rgba(31,52,74,.3);
   background:rgba(31,52,74,.04);color:#5d6675;font-size:11px;line-height:1.5;margin-bottom:8px}
 .doslink{font-size:9.5px;font-weight:700;color:#7a5a10}
+
+/* 42: قادة العالم */
+.ldr{display:flex;align-items:flex-start;gap:9px;padding:9px 11px;border-radius:10px;
+  background:rgba(255,255,255,.6);border:1px solid rgba(31,52,74,.12);margin-bottom:7px}
+.ldr .fg{width:30px;height:21px;border-radius:3px;object-fit:cover;margin-top:2px}
+.ldr .lb{min-width:0;flex:1}
+.ldr .ln{font-size:12px;font-weight:800;color:#1b2430;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px}
+.ldr .ln em{font-style:normal;font-size:10px;font-weight:600;color:#6b7787}
+.ldr .lt{font-size:9.5px;font-weight:800;padding:1px 7px;border-radius:99px;border:1px solid rgba(31,52,74,.2)}
+.ldr .lt.t0{color:#9c3b22;border-color:rgba(156,59,34,.4);background:rgba(156,59,34,.1)}
+.ldr .lt.t1{color:#1f6b4a;border-color:rgba(31,107,74,.4);background:rgba(31,107,74,.1)}
+.ldr .lt.t2{color:#7a5a10;border-color:rgba(122,90,16,.4);background:rgba(232,193,90,.18)}
+.ldr .lt.t3{color:#4b4a8c;border-color:rgba(75,74,140,.4);background:rgba(75,74,140,.1)}
+.ldr .lm{font-size:10.5px;color:#39424f;margin-top:3px}
+.ldr .lm2{font-size:10px;color:#7a8493;margin-top:2px}
+.ldr .la{font-size:10.5px;color:#1b2430;margin-top:4px;padding-top:4px;border-top:1px dashed rgba(31,52,74,.18)}
+.ldr .mood{width:6px;height:44px;border-radius:3px;background:rgba(31,52,74,.14);position:relative;overflow:hidden;flex:0 0 6px}
+.ldr .mood i{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(180deg,#e8c15a,#9c3b22)}
