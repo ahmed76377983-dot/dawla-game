@@ -743,11 +743,11 @@ html.app-hidden *,html.app-hidden *::before,html.app-hidden *::after{
 
 /* 47: المنصات الإعلامية */
 .obar{height:4px;border-radius:2px;background:rgba(31,52,74,.14);margin-top:5px;position:relative;overflow:hidden}
-.obar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#9c3b22,#e8c15a,#1f6b4a)}
+.obar i{position:absolute;right:0;top:0;bottom:0;background:linear-gradient(270deg,#9c3b22,#e8c15a,#1f6b4a)}
 
 /* 49: المقاعد */
 .seatrow{display:flex;align-items:center;gap:8px;margin:5px 0}
 .seatrow .pn{font-size:11px;font-weight:800;width:96px;flex:0 0 96px}
 .seatrow .pbar{flex:1;height:9px;border-radius:5px;background:rgba(31,52,74,.12);overflow:hidden;position:relative}
-.seatrow .pbar i{position:absolute;left:0;top:0;bottom:0;border-radius:5px}
+.seatrow .pbar i{position:absolute;right:0;top:0;bottom:0;border-radius:5px}
 .seatrow .pv{font-size:11px;font-weight:800;color:#1b2430;width:26px;text-align:center}
