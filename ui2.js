@@ -375,59 +375,24 @@ window.UI = (function () {
   var dctx = null;
   function declutter(k) {
     if (!svgEl) return;
-    var i, j;
-    var s = window.innerWidth / 1920;
-    var FS = window.FSZ || {};
-
-    /* لا اعلام على الخريطة */
+    var i;
     var gs = svgEl.querySelectorAll('g[data-iso]');
     for (i = 0; i < gs.length; i++) gs[i].style.display = 'none';
     var fis = svgEl.querySelectorAll('image.fl');
     for (i = 0; i < fis.length; i++) fis[i].style.display = 'none';
-
-    /* اسم واحد لكل دولة، وحجمه يتبع مساحة الدولة */
     var ts = svgEl.querySelectorAll('text.lh, text.lt');
-    var byIso = {}, order = [];
+    var byIso = {};
     for (i = 0; i < ts.length; i++) {
-      var t = ts[i];
-      var iso = t.getAttribute('data-iso') || '';
+      var t = ts[i], iso = t.getAttribute('data-iso') || '';
       var isLt = /\blt\b/.test(t.getAttribute('class') || '');
-      var x = parseFloat(t.getAttribute('x')), y = parseFloat(t.getAttribute('y'));
-      if (isNaN(x) || isNaN(y)) continue;
       var cur = byIso[iso];
-      if (!cur) { byIso[iso] = { t: t, lt: isLt, x: x, y: y }; order.push(iso); }
-      else if (isLt && !cur.lt) { cur.t.style.display = 'none'; byIso[iso] = { t: t, lt: true, x: x, y: y }; }
-      else { t.style.display = 'none'; }
+      if (!cur) byIso[iso] = { t: t, lt: isLt };
+      else if (isLt && !cur.lt) { cur.t.style.display = 'none'; byIso[iso] = { t: t, lt: true }; }
+      else t.style.display = 'none';
     }
-    var list = [];
-    for (i = 0; i < order.length; i++) {
-      var L0 = byIso[order[i]];
-      var fs = FS[order[i]] || 10.5;
-      var fm = fs / Math.max(0.4, k * s);
-      list.push({ t: L0.t, iso: order[i], x: L0.x, y: L0.y, fs: fs,
-        w: fm * 0.60 * (L0.t.textContent || '').length, h: fm * 1.12 });
-    }
-    list.sort(function (a, b) { return b.fs - a.fs; });
-    var placed = [], hud = hudRects();
-    for (i = 0; i < list.length; i++) {
-      var L = list[i], ok = true;
-      for (j = 0; j < placed.length && ok; j++) {
-        var P = placed[j];
-        if (Math.abs(L.x - P.x) < (L.w + P.w) / 2 + 0.8 &&
-            Math.abs(L.y - P.y) < (L.h + P.h) / 2 + 0.6) ok = false;
-      }
-      if (ok) {
-        L.t.style.display = '';
-        L.t.setAttribute('font-size', (L.fs / Math.max(0.4, k * s)).toFixed(2));
-        L.t.__fsz = L.fs;
-        if (!clearOfHUD(L.t, hud)) ok = false;
-      }
-      L.t.style.display = ok ? '' : 'none';
-      if (ok) placed.push(L);
-    }
+    window.__byIso = byIso;
   }
 
-  /* مستطيلات الواجهة: لا يُرسم اسم تحتها ولا نصفه خارج الشاشة */
   function hudRects() {
     var out = [];
     var sel = '#ui .topbar, #ui .cflag, #ui .stats, #ui .strip, #ui .dateplate, #ui .ava-wrap, #ui .vip, #ui .topright-btns, #ui button.btn';
@@ -495,6 +460,7 @@ window.UI = (function () {
       el.__maxW = Math.max(12, capW);
       el.__boxW = bb.width;
       el.__boxH = bb.height;
+      el.__lx = best.x; el.__ly = best.y;
     }
   }
 
@@ -516,17 +482,57 @@ window.UI = (function () {
       var len = 0;
       try { len = el.getComputedTextLength() * kk; } catch (e) { len = 0; }
       var px = 18;
-      if (len > 0 && maxWs > 0) px = Math.min(18, 18 * maxWs / len);
-      if (maxHs > 0) px = Math.min(px, maxHs * 0.66);
+      if (maxWs !== 0) px = Math.min(18, 18 * maxWs / len);
+      if (maxHs !== 0) px = Math.min(px, maxHs * 0.66);
       if (px < 13) { el.__px = 0; el.style.display = 'none'; continue; }
       el.__px = px;
       el.setAttribute('font-size', (px / kk).toFixed(2));
       FS[el.getAttribute('data-iso')] = px;
     }
     declutter(k);
-    for (i = 0; i < tx.length; i++) {
-      el = tx[i];
-      if (el.getAttribute('data-nofit') || !el.__px) el.style.display = 'none';
+    var byIso = window.__byIso || {};
+    var list = [];
+    Object.keys(byIso).forEach(function (iso) {
+      var L0 = byIso[iso], e = L0.t;
+      if (!e || !e.__px) return;
+      var pp = svgEl.querySelector('path[data-iso="' + iso + '"]');
+      list.push({ e: e, iso: iso, px: e.__px, p: pp, area: (e.__boxW || 0) * (e.__boxH || 0) });
+    });
+    list.sort(function (a, b) { return (b.px - a.px) || (b.area - a.area); });
+    var hud = hudRects();
+    var placed = [];
+    var inside = function (p, x, y) {
+      if (!p) return false;
+      try { return p.isPointInFill(new DOMPoint(x, y)); } catch (e2) { return true; }
+    };
+    var NUDGE = [[0, 0], [0, -10], [0, 10], [-12, 0], [12, 0], [0, -18], [0, 18], [-20, 0], [20, 0], [0, -26], [0, 26]];
+    for (i = 0; i < list.length; i++) {
+      var L = list[i], e3 = L.e, ok = false;
+      var bx = e3.__lx, by = e3.__ly;
+      for (var n = 0; n < NUDGE.length && !ok; n++) {
+        var nx = bx + NUDGE[n][0] / kk, ny = by + NUDGE[n][1] / kk;
+        if (n !== 0 && !inside(L.p, nx, ny)) continue;
+        e3.setAttribute('x', nx.toFixed(1));
+        e3.setAttribute('y', ny.toFixed(1));
+        var r = e3.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) continue;
+        if (r.left < 4 || r.top < 4 || window.innerWidth - 4 < r.right || window.innerHeight - 4 < r.bottom) continue;
+        var blocked = false;
+        for (var j = 0; j < hud.length && !blocked; j++) {
+          var h = hud[j];
+          if (r.left < h.r && h.l < r.right && r.top < h.b && h.t < r.bottom) blocked = true;
+        }
+        for (var q = 0; q < placed.length && !blocked; q++) {
+          var P = placed[q];
+          if (r.left < P.right + 2 && P.left - 2 < r.right && r.top < P.bottom + 2 && P.top - 2 < r.bottom) blocked = true;
+        }
+        if (!blocked) { ok = true; placed.push(r); }
+      }
+      if (!ok) {
+        e3.setAttribute('x', bx.toFixed(1));
+        e3.setAttribute('y', by.toFixed(1));
+        e3.style.display = 'none';
+      }
     }
   }
   function clampMap() {
