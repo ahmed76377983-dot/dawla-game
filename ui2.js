@@ -1103,14 +1103,6 @@ window.UI = (function () {
         '<div class="sp wgoal"><button class="gchip on" data-a="cyclegoal" data-iso="' + iso + '">الهدف: ' + G.WGOALS[G.goalOf(iso)] + '</button></div>' +
         '</div>';
     });
-    var nst = G.nucStep();
-    body = '<div class="box"><h4>' + ico('star') + ' البرنامج النووي — ' + nst + '/4</h4><div class="s">' +
-      G.NUC.map(function (r, i) {
-        return (i < nst ? '✔ ' : '• ') + r.n;
-      }).join(' · ') + '</div>' +
-      (nst >= 4 ? '<div class="s">ردع معلن: قوة الجيش +15% وقلق دولي مستمر</div>'
-        : '<div style="margin-top:8px"><button class="b" data-a="nucstep">' + G.NUC[nst].n + ' — ' + G.NUC[nst].c + ' مليار</button></div>') +
-      '</div>';
     body += '<div class="hint">اختر هدف الحرب لكل دولة: الأرض والمكاسب، تغيير النظام، أو تأديب فقط. الهدف يحدد مكاسب النصر وخسائر العلاقات.</div>' + body;
     sheet('الحرب', 'قارن القوة قبل أن تتحرك', body);
   };
@@ -1706,6 +1698,9 @@ window.UI = (function () {
     var st = S.nuke.stage;
     var names = ['لا شيء', 'مفاعل بحثي', 'تخصيب وقدرة تصنيع', 'ردع نووي'];
     var body = '<div class="hint">ثلاث مراحل. المرحلة الأخيرة تعطي ردعاً لكنها تنكشف وتجلب عقوبات.</div>';
+    body += '<div class="box"><h4>سلم البرنامج</h4><div class="s">' +
+      names.map(function (n2, i) { return i === 0 ? null : (i <= st ? '✔ ' : '• ') + n2; }).filter(Boolean).join('<br>') +
+      '</div><div class="s">' + (st >= 3 ? 'الردع قائم: قوة الجيش +15%' : 'الردع يرفع قوة الجيش 15% عند اكتمال المرحلة الثالثة') + '</div></div>';
     body += '<div class="box"><h4>المرحلة الحالية: ' + names[st] + '</h4>' +
       '<div class="s">' + (st >= 3 ? 'الردع قائم. العقوبات المفروضة تخفض دخلك شهرياً.' : 'المرحلة التالية تكلّف ' + [22, 34, 48][st] + ' مليار.') + '</div>' +
       (st < 3 ? '<div style="margin-top:8px"><button class="b" data-a="nuke">ابدأ المرحلة التالية</button></div>' : '') +
