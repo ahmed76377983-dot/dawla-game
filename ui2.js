@@ -1103,8 +1103,9 @@ window.UI = (function () {
         '<div class="sp wgoal">' + ['land', 'regime', 'punish'].map(function (g) {
           return '<button class="gchip' + (G.goalOf(iso) === g ? ' on' : '') + '" data-a="wargoal" data-iso="' + iso + '" data-g="' + g + '">' + G.GOALS[g] + '</button>';
         }).join('') + '</div>' +
-        '<div class="m">' + G.GOALDESC[G.goalOf(iso)] + '</div></div>';
+        '</div>';
     });
+    body = '<div class="hint">اختر هدف الحرب لكل دولة: الأرض والمكاسب، تغيير النظام، أو تأديب فقط. الهدف يحدد مكاسب النصر وخسائر العلاقات.</div>' + body;
     sheet('الحرب', 'قارن القوة قبل أن تتحرك', body);
   };
 
