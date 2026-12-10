@@ -426,6 +426,25 @@ window.UI = (function () {
   }
 
   /* حجم اسم الدولة ثابت على الشاشة: يُحسب مرة من مساحة الدولة، ولا يتغير مع تكبير الكاميرا */
+  function pathArea(p) {
+    if (p.__area !== undefined) return p.__area;
+    var d = p.getAttribute('d') || '';
+    var total = 0, nums, i, j;
+    var parts = d.split(/[Mm]/);
+    for (i = 1; i < parts.length; i++) {
+      nums = parts[i].match(/-?\d+(?:\.\d+)?/g);
+      if (!nums || nums.length < 6) continue;
+      var n = nums.length - (nums.length % 2);
+      var a = 0;
+      for (j = 0; j + 3 < n; j += 2) {
+        a += (+nums[j]) * (+nums[j + 3]) - (+nums[j + 2]) * (+nums[j + 1]);
+      }
+      total += Math.abs(a / 2);
+    }
+    p.__area = total;
+    return total;
+  }
+
   function planLabels() {
     if (!svgEl || svgEl.__planned) return;
     svgEl.__planned = 1;
@@ -474,6 +493,7 @@ window.UI = (function () {
       el.__boxH = bb.height;
       el.__lx = best.x; el.__ly = best.y;
       el.__bbx = bb.x; el.__bby = bb.y; el.__bbw = bb.width; el.__bbh = bb.height;
+      el.__area = pathArea(p);
     }
   }
 
@@ -492,8 +512,8 @@ window.UI = (function () {
       var clearWs = (el.__clearW || 0) * kk;
       var maxHs = (el.__boxH || 0) * kk;
       var boxWs = (el.__boxW || 0) * kk;
-      var big = ((el.__boxW || 0) * (el.__boxH || 0) * kk * kk) > 12000;
-      var allowW = big ? Math.min(boxWs * 0.78, Math.max(clearWs, boxWs * 0.70)) : clearWs * 0.60;
+      var big = (el.__rank !== undefined && el.__rank < 6);
+      var allowW = big ? Math.min(boxWs * 0.85, Math.max(clearWs, boxWs * 0.75)) : clearWs * 0.60;
       el.setAttribute('font-size', (16 / kk).toFixed(2));
       var len = 0;
       try { len = el.getComputedTextLength() * kk; } catch (e) { len = 0; }
@@ -507,6 +527,13 @@ window.UI = (function () {
     }
     declutter(k);
     var byIso = window.__byIso || {};
+    var areaList = [];
+    Object.keys(byIso).forEach(function (iso) {
+      var e0 = byIso[iso].t;
+      if (e0 && e0.__area) areaList.push({ e: e0, a: e0.__area });
+    });
+    areaList.sort(function (a1, b1) { return b1.a - a1.a; });
+    for (i = 0; i < areaList.length; i++) areaList[i].e.__rank = i;
     var list = [];
     Object.keys(byIso).forEach(function (iso) {
       var L0 = byIso[iso], e = L0.t;
