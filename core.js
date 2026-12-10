@@ -1227,7 +1227,7 @@ window.G = (function () {
   }
   function leanOf(iso) {
     var r = rel(iso);
-    return r > 45 ? 2 : r > 20 ? 1 : r > -15 ? 0 : -2;
+    return r > 55 ? 2 : r > 35 ? 1 : r > -5 ? 0 : -2;
   }
   function openVote(orgId) {
     S.vote = {
