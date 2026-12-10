@@ -303,6 +303,7 @@ window.G = (function () {
       ach: [], elec: { at: 48, won: 0, last: null }, crisis: null, calm: 0,
       ind: { unemp: 12, infl: 9, sec: 55, appr: 50 }, decs: [], media: { lvl: 0, spin: 0 }, courts: { lvl: 1 },
       tech: { pts: 0, done: [] }, infra: { roads: 1, power: 1, water: 1, net: 1 }, era: 0, rank: 0, rankTop: [], goals: [], endgame: null,
+      set: { theme: 'night', size: 'm', sound: 0, haptics: 1, motion: 1, speed: 1, auto: 0 },
       news: [], reports: [], last: null
     };
     save();
@@ -360,6 +361,11 @@ window.G = (function () {
       if (!S.rankTop) S.rankTop = [];
       if (!S.goals) S.goals = [];
       if (S.endgame === undefined) S.endgame = null;
+      if (!S.set) S.set = { theme: 'night', size: 'm', sound: 0, haptics: 1, motion: 1, speed: 1, auto: 0 };
+      if (!S.set.theme) S.set.theme = 'night';
+      if (!S.set.size) S.set.size = 'm';
+      if (S.set.speed == null) S.set.speed = 1;
+      if (S.set.auto == null) S.set.auto = 0;
       Object.keys(S.cab).forEach(function (kk) { if (!S.cab[kk].nm) S.cab[kk].nm = pick(MINNAMES); });
       if (!S.min) S.min = { trade: 1, production: 1, taxes: 1, bank: 1, laws: 1, edu: 1, infra: 1, science: 1 };
       if (!S.rel) S.rel = {};
@@ -1012,6 +1018,37 @@ window.G = (function () {
         note(ip.n + ' المستوى ' + (ilv + 1), 'good');
         return { ok: true, msg: ip.n + ' الآن المستوى ' + (ilv + 1) };
       }
+      case 'settheme': {
+        S.set.theme = (iso === 'day') ? 'day' : 'night';
+        return { ok: true, msg: S.set.theme === 'day' ? 'الوضع النهاري' : 'الوضع الليلي' };
+      }
+      case 'setsize': {
+        if (['s', 'm', 'l'].indexOf(iso) < 0) return { ok: false, msg: '' };
+        S.set.size = iso;
+        return { ok: true, msg: 'حجم النص: ' + ({ s: 'صغير', m: 'متوسط', l: 'كبير' })[iso] };
+      }
+      case 'setsound': {
+        S.set.sound = S.set.sound ? 0 : 1;
+        return { ok: true, msg: 'الصوت ' + (S.set.sound ? 'مفعّل' : 'مكتوم') };
+      }
+      case 'sethaptics': {
+        S.set.haptics = S.set.haptics ? 0 : 1;
+        return { ok: true, msg: 'الاهتزاز ' + (S.set.haptics ? 'مفعّل' : 'مغلق') };
+      }
+      case 'setmotion': {
+        S.set.motion = S.set.motion ? 0 : 1;
+        return { ok: true, msg: 'الحركة ' + (S.set.motion ? 'مفعّلة' : 'مغلقة') };
+      }
+      case 'setspeed': {
+        var sp = parseInt(iso, 10);
+        if ([1, 2, 4].indexOf(sp) < 0) return { ok: false, msg: '' };
+        S.set.speed = sp;
+        return { ok: true, msg: 'سرعة الوقت ' + sp + 'x' };
+      }
+      case 'autoplay': {
+        S.set.auto = S.set.auto ? 0 : 1;
+        return { ok: true, msg: S.set.auto ? 'تشغيل تلقائي ' + S.set.speed + 'x' : 'إيقاف التشغيل التلقائي' };
+      }
       case 'import': {
         var idx = parseInt(iso, 10);
         var of = S.offers && S.offers[idx];
@@ -1504,7 +1541,14 @@ window.G = (function () {
       S.tech.done.length * 6 + (S.era || 0) * 12;
     var rows8 = [];
     var seen8 = {};
-    Object.keys(S.rel).concat(Object.keys(D.C || {})).forEach(function (iso) {
+    var pool8 = null;
+    try {
+      pool8 = [].slice.call(document.querySelectorAll('#maplayer path.c')).map(function (p) {
+        return p.getAttribute('data-iso');
+      }).filter(function (x) { return !!x; });
+    } catch (e) { pool8 = null; }
+    if (!pool8 || !pool8.length) pool8 = Object.keys(D.C || {});
+    pool8.concat(Object.keys(S.rel)).forEach(function (iso) {
       if (iso === S.me || seen8[iso]) return;
       seen8[iso] = 1;
       var st = stats(iso);
