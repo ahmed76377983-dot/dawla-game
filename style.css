@@ -709,3 +709,31 @@ html.app-hidden *,html.app-hidden *::before,html.app-hidden *::after{
 .ldr .la{font-size:10.5px;color:#1b2430;margin-top:4px;padding-top:4px;border-top:1px dashed rgba(31,52,74,.18)}
 .ldr .mood{height:5px;border-radius:3px;background:rgba(31,52,74,.14);position:relative;overflow:hidden;margin-top:6px}
 .ldr .mood i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#9c3b22,#e8c15a)}
+
+/* 45: تصويت الكتل */
+.vtally{display:flex;gap:8px;margin:4px 0 10px;font-size:11px;font-weight:800;flex-wrap:wrap}
+.vtally span{padding:2px 9px;border-radius:99px;border:1px solid rgba(31,52,74,.2)}
+.vtally .vy{color:#1f6b4a;border-color:rgba(31,107,74,.4);background:rgba(31,107,74,.1)}
+.vtally .vn{color:#9c3b22;border-color:rgba(156,59,34,.4);background:rgba(156,59,34,.1)}
+.vtally .va{color:#7a5a10;border-color:rgba(122,90,16,.35);background:rgba(232,193,90,.18)}
+.vtally .vo{color:#6b7787}
+.vrow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid rgba(31,52,74,.08)}
+.vrow .fg{width:26px;height:18px;border-radius:3px;object-fit:cover}
+.vrow .nm{font-size:11.5px;font-weight:800;color:#1b2430}
+.vrow .vw{font-style:normal;font-size:9.5px;color:#6b7787;font-weight:600}
+.vrow .m{font-size:10px;color:#7a8493}
+.vrow .sp{margin-inline-start:auto}
+.vrow .vs{font-size:10px;font-weight:800;padding:1px 8px;border-radius:99px;border:1px solid rgba(31,52,74,.2)}
+.vrow .vs.yes{color:#1f6b4a;border-color:rgba(31,107,74,.4);background:rgba(31,107,74,.1)}
+.vrow .vs.no{color:#9c3b22;border-color:rgba(156,59,34,.4);background:rgba(156,59,34,.1)}
+.vrow .vs.ab{color:#7a5a10;border-color:rgba(122,90,16,.35);background:rgba(232,193,90,.18)}
+.vres{padding:9px 12px;border-radius:10px;font-size:12px;font-weight:800;margin-bottom:10px}
+.vres.pass{color:#1f6b4a;background:rgba(31,107,74,.1);border:1px solid rgba(31,107,74,.35)}
+.vres.fail{color:#9c3b22;background:rgba(156,59,34,.1);border:1px solid rgba(156,59,34,.35)}
+
+/* 46: التنظيمات المسلحة */
+.grp{padding:9px 11px;border-radius:10px;background:rgba(255,255,255,.6);border:1px solid rgba(31,52,74,.12);margin-bottom:8px}
+.grp .gh{font-size:12px;font-weight:800;color:#1b2430}
+.grp .gh em{font-style:normal;font-size:10px;font-weight:600;color:#6b7787}
+.grp .gm{font-size:10.5px;color:#39424f;margin-top:3px}
+.grp .gbtns{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
