@@ -232,7 +232,7 @@ window.UI = (function () {
     h += '<div class="topright-btns"><button class="tb" data-panel="stats">' + ico('coin') + '</button>' +
       '<button class="tb blue" id="btn-help">' + ico('info') + '</button></div>';
     h += '<div class="cflag" style="background-image:url(' + G.flag(G.state().me) + ')"></div>';
-    h += '<div class="stats">' +
+    h += '<div class="cstats">' +
       '<div class="chip">' + ico('people') + '<b id="v-people">0</b><em id="d-people"></em></div>' +
       '<div class="chip">' + ico('shield') + '<b id="v-army">0</b><em id="d-army"></em></div>' +
       '</div>';
@@ -821,7 +821,7 @@ window.UI = (function () {
     function bar(key, label, val, fmt) {
       var cap = CAPS[key] || 100;
       var pct = known ? Math.max(3, Math.min(100, (Math.abs(val) / cap) * 100)) : 0;
-      return '<div class="st"><span class="k">' + label + '</span>' +
+      return '<div class="cst"><span class="k">' + label + '</span>' +
         '<span class="tr"><i class="' + (known ? '' : 'dim') + '" style="width:' + pct.toFixed(1) + '%"></i></span>' +
         '<b class="v">' + hid(val, fmt) + '</b></div>';
     }
