@@ -648,26 +648,26 @@ html.app-hidden *,html.app-hidden *::before,html.app-hidden *::after{
 .shimg-ft{display:flex;gap:10px;width:100%}
 .shimg-ft .b{flex:1;text-align:center;text-decoration:none;padding:12px 0;font-size:17px}
 
-/* مجلس المستشارين (بند 41) */
+/* مجلس المستشارين (بند 41) — يعمل على خلفية الورق الفاتحة */
 .adv .fc,.cadv .fc{width:40px;height:40px;flex:0 0 40px;border-radius:50%}
-.council{margin:10px 0;padding:10px 12px;border:1px solid rgba(232,193,90,.28);border-radius:12px;
-  background:linear-gradient(180deg,rgba(232,193,90,.07),rgba(10,20,32,.35))}
+.council{margin:10px 0;padding:10px 12px;border:1px solid rgba(31,52,74,.18);border-radius:12px;
+  background:rgba(31,52,74,.045)}
 .council .chd{display:flex;align-items:center;gap:8px;margin-bottom:8px}
-.council .ct{font-size:13px;font-weight:800;color:#e8c15a;letter-spacing:.2px}
-.council .cd{font-size:10.5px;padding:1px 8px;border-radius:99px;border:1px solid rgba(232,193,90,.45);
-  color:#e8c15a;background:rgba(232,193,90,.10)}
-.council .cd.split{color:#e07a5f;border-color:rgba(224,122,95,.55);background:rgba(224,122,95,.12)}
+.council .ct{font-size:13px;font-weight:800;color:#7a5a10;letter-spacing:.2px}
+.council .cd{font-size:10.5px;padding:1px 8px;border-radius:99px;border:1px solid rgba(122,90,16,.45);
+  color:#7a5a10;background:rgba(232,193,90,.22)}
+.council .cd.split{color:#9c3b22;border-color:rgba(156,59,34,.5);background:rgba(198,74,44,.14)}
 .council .crow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .council.wide{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .council.wide .chd{grid-column:1/-1}
 .cadv{display:flex;gap:9px;align-items:flex-start;padding:8px 9px;border-radius:10px;
-  background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07)}
-.council:not(.wide) .cadv.chief{margin-top:8px;border-color:rgba(232,193,90,.3);background:rgba(232,193,90,.06)}
+  background:rgba(255,255,255,.6);border:1px solid rgba(31,52,74,.12)}
+.council:not(.wide) .cadv.chief{margin-top:8px;border-color:rgba(122,90,16,.32);background:rgba(232,193,90,.16)}
 .cadv .cb{min-width:0}
-.cadv .cn{font-size:11.5px;font-weight:800;color:#eef3fb;display:flex;flex-wrap:wrap;align-items:baseline;gap:5px}
-.cadv .cn em{font-style:normal;font-size:9.5px;font-weight:600;color:#8fa3c4}
+.cadv .cn{font-size:11.5px;font-weight:800;color:#1b2430;display:flex;flex-wrap:wrap;align-items:baseline;gap:5px}
+.cadv .cn em{font-style:normal;font-size:9.5px;font-weight:600;color:#6b7787}
 .cadv .cs{font-size:9.5px;font-weight:800;margin-inline-start:auto}
-.cadv .cq{font-size:11px;line-height:1.5;color:#cfd8e6;margin-top:3px}
+.cadv .cq{font-size:11px;line-height:1.5;color:#39424f;margin-top:3px}
 @media (max-width:900px){
   .council .crow,.council.wide{grid-template-columns:1fr}
   .cadv .fc{width:34px;height:34px;flex:0 0 34px}
