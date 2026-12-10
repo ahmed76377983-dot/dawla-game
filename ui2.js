@@ -1103,7 +1103,15 @@ window.UI = (function () {
         '<div class="sp wgoal"><button class="gchip on" data-a="cyclegoal" data-iso="' + iso + '">الهدف: ' + G.WGOALS[G.goalOf(iso)] + '</button></div>' +
         '</div>';
     });
-    body = '<div class="hint">اختر هدف الحرب لكل دولة: الأرض والمكاسب، تغيير النظام، أو تأديب فقط. الهدف يحدد مكاسب النصر وخسائر العلاقات.</div>' + body;
+    var nst = G.nucStep();
+    body = '<div class="box"><h4>' + ico('star') + ' البرنامج النووي — ' + nst + '/4</h4><div class="s">' +
+      G.NUC.map(function (r, i) {
+        return (i < nst ? '✔ ' : '• ') + r.n;
+      }).join(' · ') + '</div>' +
+      (nst >= 4 ? '<div class="s">ردع معلن: قوة الجيش +15% وقلق دولي مستمر</div>'
+        : '<div style="margin-top:8px"><button class="b" data-a="nucstep">' + G.NUC[nst].n + ' — ' + G.NUC[nst].c + ' مليار</button></div>') +
+      '</div>';
+    body += '<div class="hint">اختر هدف الحرب لكل دولة: الأرض والمكاسب، تغيير النظام، أو تأديب فقط. الهدف يحدد مكاسب النصر وخسائر العلاقات.</div>' + body;
     sheet('الحرب', 'قارن القوة قبل أن تتحرك', body);
   };
 
@@ -1443,6 +1451,12 @@ window.UI = (function () {
     body += '<div class="box"><h4>شبكة التجسس — المستوى ' + S.spy.level + '</h4>' +
       '<div class="s">كل مستوى يرفع نسبة النجاح ويقلل خطر الانكشاف.</div>' +
       '<div style="margin-top:8px"><button class="b" data-a="intel-up">توسيع الشبكة</button></div></div>';
+    var od = G.spyOdds();
+    body += '<div class="box"><h4>مكافحة التجسس — المستوى ' + G.spyDef() + '</h4>' +
+      '<div class="s">احتمال نجاح عملياتك ' + od.hit + '% • احتمال انكشافها ' + od.det + '%. كل مستوى يخفض خطر العمليات المعادية عليك.</div>' +
+      (G.spyDef() >= 4 ? '<div class="s">أعلى مستوى</div>'
+        : '<div style="margin-top:8px"><button class="b" data-a="cintel">رفع الحماية (' + (8 + G.spyDef() * 5) + ' مليار)</button></div>') +
+      '</div>';
     var list = ['SA', 'TR', 'IR', 'DZ', 'LY', 'SD', 'IL', 'AE'];
     list.forEach(function (iso) {
       var f = S.intel && S.intel[iso];
@@ -1452,7 +1466,7 @@ window.UI = (function () {
       body += '<div class="row" data-dos="' + iso + '" style="cursor:pointer"><img class="fg" src="' + G.flag(iso) + '">' +
         '<div><div class="nm">' + G.nameOf(iso) + ' <span class="doslink">الملف &#8250;</span></div><div class="m">' + info + '</div></div>' +
         '<div class="sp">' +
-        '<button class="b" data-a="spy" data-iso="' + iso + '">تجسس</button>' +
+        '<button class="b" data-a="spy" data-iso="' + iso + '">تجسس ' + G.spyOdds().hit + '%</button>' +
         '<button class="b ghost" data-a="sabotage" data-iso="' + iso + '">تخريب</button>' +
         '<button class="b ghost" data-a="incite" data-iso="' + iso + '">إثارة</button>' +
         '</div></div>';
