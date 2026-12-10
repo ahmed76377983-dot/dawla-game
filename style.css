@@ -673,3 +673,21 @@ html.app-hidden *,html.app-hidden *::before,html.app-hidden *::after{
   .cadv .fc{width:34px;height:34px;flex:0 0 34px}
   .cadv .cq{font-size:10.5px}
 }
+
+/* ملف الدولة (بند 43) */
+.dhead{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.dhead .fg{width:34px;height:24px;border-radius:3px;object-fit:cover}
+.dhead .dn{font-size:14px;font-weight:800;color:#1b2430}
+.dhead .dm{font-size:10.5px;color:#6b7787;margin-top:2px}
+.dhead .drel{margin-inline-start:auto;font-size:12px;font-weight:800;padding:2px 9px;border-radius:99px;
+  border:1px solid rgba(31,52,74,.2)}
+.dhead .drel.up{color:#1f6b4a;border-color:rgba(31,107,74,.4);background:rgba(31,107,74,.1)}
+.dhead .drel.dn{color:#9c3b22;border-color:rgba(156,59,34,.4);background:rgba(156,59,34,.1)}
+.dsec{padding:9px 11px;border-radius:10px;background:rgba(255,255,255,.6);border:1px solid rgba(31,52,74,.12);margin-bottom:8px}
+.dsec h4{margin:0 0 4px;font-size:11.5px;color:#7a5a10;font-weight:800}
+.dsec .big{font-size:19px;font-weight:800;color:#1b2430;line-height:1.1}
+.dsec .s{font-size:11px;line-height:1.55;color:#39424f}
+.dsec.secret{border-color:rgba(122,90,16,.35);background:rgba(232,193,90,.16)}
+.dlock{padding:9px 11px;border-radius:10px;border:1px dashed rgba(31,52,74,.3);
+  background:rgba(31,52,74,.04);color:#5d6675;font-size:11px;line-height:1.5;margin-bottom:8px}
+.doslink{font-size:9.5px;font-weight:700;color:#7a5a10}
