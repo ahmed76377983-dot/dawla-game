@@ -1244,8 +1244,8 @@ window.UI = (function () {
     ['fin', 'def', 'int', 'frn'].forEach(function (k) {
       var p = G.MINP[k], c = S.cab[k];
       body += '<div class="box"><h4>' + p.n + '</h4>' +
-        '<div class="big">المستوى ' + c.lv + '</div>' +
-        '<div class="s">' + G.TRAITS[c.tr] + ' • ' + p.d + '</div>' +
+        '<div class="big">' + (c.nm || 'وزير') + '</div>' +
+        '<div class="s">المستوى ' + c.lv + ' • ' + G.TRAITS[c.tr] + '</div>' +
         '<div class="s">الولاء ' + Math.round(c.loy) + '%</div>' +
         '<div class="bar"><i class="' + (c.loy < 45 ? 'bad' : '') + '" style="width:' + Math.round(c.loy) + '%"></i></div>' +
         '<div style="margin-top:8px">' + (c.lv >= 4 ? '<span class="m">أعلى مستوى</span>' :
@@ -1257,6 +1257,23 @@ window.UI = (function () {
       '<div class="s">فوق 70 تظهر اضطرابات تكلّف ميزانية وشعبية. الحملة الأمنية تخفضه 8 مقابل 7 مليار و-3 شعبية.</div>' +
       '<div style="margin-top:8px;display:flex;gap:8px"><button class="b ghost" data-a="crackdown">حملة أمنية (7B)</button>' +
       '<button class="b ghost" data-a="heat">خريطة الولاء</button></div></div>';
+    var opp = S.opp || { power: 0, name: 'المعارضة', tr: 0 };
+    var el2 = S.elec || { at: S.turn + 48, won: 0 };
+    var em2 = (el2.at || 0) - S.turn;
+    body += '<div class="box" style="margin-top:10px"><h4>' + ico('people') + ' المعارضة</h4>' +
+      '<div class="big">' + opp.name + ' — ' + Math.round(opp.power) + '%</div>' +
+      '<div class="bar"><i class="' + (opp.power > 55 ? 'bad' : 'gold') + '" style="width:' + Math.round(opp.power) + '%"></i></div>' +
+      '<div class="s">' + ((G.OPPTR || [])[opp.tr] || '') + ' • قوتها ترتفع مع هبوط الشعبية والاضطراب' +
+      ' • الانتخابات بعد ' + (em2 > 0 ? em2 + ' شهر' : 'هذا الشهر') + ' • مرات الفوز ' + (el2.won || 0) + '</div></div>';
+    var achs2 = G.ACHS || [];
+    body += '<div class="box" style="margin-top:10px"><h4>' + ico('star') + ' الأوسمة</h4>' +
+      '<div class="s">' + achs2.map(function (a) {
+        var got = (S.ach || []).indexOf(a.id) >= 0;
+        return '<span class="tag ' + (got ? 'mid' : '') + '" style="display:inline-block;margin:3px 4px 0 0">' +
+          (got ? '★ ' : '') + a.n + '</span>';
+      }).join('') + '</div>' +
+      '<div class="s">' + (S.ach || []).length + ' من ' + achs2.length + ' — ' +
+      (achs2.filter(function (a) { return (S.ach || []).indexOf(a.id) >= 0; }).map(function (a) { return a.n; }).join(' • ') || 'لا شيء بعد') + '</div></div>';
     sheet('مجلس الوزراء', 'وزراء وصفات واضطراب', body);
   };
 
@@ -1384,6 +1401,9 @@ window.UI = (function () {
     h += '</div>';
     if (rep.reactions && rep.reactions.length) {
       h += '<div class="box"><h4>ردود فعل العالم</h4><div class="s">' + rep.reactions.join('<br>') + '</div></div>';
+    }
+    if (rep.g6 && rep.g6.length) {
+      h += '<div class="box"><h4>العالم والحكم</h4><div class="s">' + rep.g6.slice(0, 8).join('<br>') + '</div></div>';
     }
     if (rep.g3 && rep.g3.length) {
       h += '<div class="box"><h4>الجيش والاستخبارات</h4><div class="s">' + rep.g3.join('<br>') + '</div></div>';
