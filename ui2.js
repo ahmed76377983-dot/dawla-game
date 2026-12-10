@@ -1094,9 +1094,16 @@ window.UI = (function () {
         '<div class="m">أرض ' + (G.TERNAME[G.terrainOf(iso)] || 'سهول') + (G.terrainOf(iso) === 'plain' ? '' : ' • الهجوم أصعب') + '</div>' +
         '<div class="bar"><i class="' + (p < 45 ? 'bad' : 'gold') + '" style="width:' + p + '%"></i></div>' +
         '<div class="sp">' + (ongoing
-          ? '<span class="tag bad">حرب</span><button class="b" data-a="peace" data-iso="' + iso + '">وقف النار</button>'
-          : '<button class="b danger" data-a="war" data-iso="' + iso + '">أعلن الحرب</button>') +
-        '</div></div>';
+          ? '<span class="tag bad">حرب</span><button class="b" data-a="peace" data-iso="' + iso + '">وقف النار</button>' +
+            '<button class="b" data-a="mediate" data-iso="' + iso + '">وساطة</button>'
+          : (G.cfOf(iso) > 0
+            ? '<span class="tag">هدنة ' + G.cfOf(iso) + ' شهر</span>'
+            : '<button class="b danger" data-a="war" data-iso="' + iso + '">أعلن الحرب</button>')) +
+        '</div>' +
+        '<div class="sp wgoal">' + ['land', 'regime', 'punish'].map(function (g) {
+          return '<button class="gchip' + (G.goalOf(iso) === g ? ' on' : '') + '" data-a="wargoal" data-iso="' + iso + '" data-g="' + g + '">' + G.GOALS[g] + '</button>';
+        }).join('') + '</div>' +
+        '<div class="m">' + G.GOALDESC[G.goalOf(iso)] + '</div></div>';
     });
     sheet('الحرب', 'قارن القوة قبل أن تتحرك', body);
   };
@@ -2497,7 +2504,7 @@ window.UI = (function () {
     pauseEl.style.display = on ? 'grid' : 'none';
   }
 
-  function handleAction(a, iso) {
+  function handleAction(a, iso, gv) {
     if (a === 'save') { G.save(); toast('تم الحفظ'); return; }
     if (a === 'tour') { closeSheet(); setTimeout(function () { showTour(0); }, 120); return; }
     if (a === 'share') { var lr = G.state().last; if (lr) { shareReport(lr); toast('تم إنشاء صورة التقرير'); } return; }
@@ -2533,7 +2540,7 @@ window.UI = (function () {
     }
     if (a === 'askwar') { pendingWar = iso; rerender(); return; }
     if (a === 'cancelwar') { pendingWar = null; rerender(); return; }
-    var res = G.act(a, iso);
+    var res = G.act(a, iso, gv);
     if (res.msg) toast(res.msg);
     if (res.ok) {
       if (window.__buzz) window.__buzz(a === 'dec' || a === 'research' || a === 'infraup' ? 26 : 14);
@@ -2694,7 +2701,7 @@ window.UI = (function () {
       var open = t.closest('[data-open]');
       if (open) { closeSheet(); openCard(open.getAttribute('data-open'), 760, 540); return; }
       var ab = t.closest('[data-a]');
-      if (ab && !ab.disabled) { handleAction(ab.getAttribute('data-a'), ab.getAttribute('data-iso')); return; }
+      if (ab && !ab.disabled) { handleAction(ab.getAttribute('data-a'), ab.getAttribute('data-iso'), ab.getAttribute('data-g')); return; }
       var help = t.closest('#btn-help');
       if (help) { document.body.classList.toggle('showlbl'); toast('أسماء الأزرار ' + (document.body.classList.contains('showlbl') ? 'ظاهرة' : 'مخفية')); }
     });
