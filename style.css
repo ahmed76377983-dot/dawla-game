@@ -549,3 +549,16 @@ html.app-hidden *,html.app-hidden *::before,html.app-hidden *::after{
 /* ---- item 22: war and alliance read on the map ---- */
 .c.ally{stroke:#9fe58f;stroke-width:2.4;fill:rgba(120,200,110,.16);filter:drop-shadow(0 0 3px rgba(130,225,120,.45))}
 .c.hostile{filter:drop-shadow(0 0 4px rgba(255,96,64,.55))}
+/* ---- item 28: illustrated empty states ---- */
+.empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:26px 10px 30px;text-align:center}
+.empty .emptyart{width:120px;height:88px;opacity:.92}
+.empty .et{font-size:19px;font-weight:900;color:#5a4720}
+.empty .es{font-size:14px;font-weight:600;color:#7a6134;max-width:420px;line-height:1.6}
+/* ---- item 24: newspaper masthead ---- */
+.mast{margin:2px 0 14px;padding:12px 14px 10px;border-bottom:3px double #b98f2e;
+  background:linear-gradient(180deg,rgba(255,248,228,.9),rgba(246,232,196,.75));border-radius:10px 10px 0 0}
+.mast-k{text-align:center;font-size:30px;font-weight:900;color:#3d2f12;letter-spacing:1px;
+  font-family:'Cairo','Tajawal',sans-serif;text-shadow:0 1px 0 #fff8}
+.mast-r{display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;color:#7a6134;
+  border-top:1px solid #d9bd7c;border-bottom:1px solid #d9bd7c;padding:4px 2px;margin-top:6px}
+.mast-h{margin-top:10px;text-align:center;font-size:23px;font-weight:900;color:#2f2413;line-height:1.45}
