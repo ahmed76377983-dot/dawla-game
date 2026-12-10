@@ -1027,6 +1027,24 @@ window.G = (function () {
         note(out.join(' — '), hit ? 'mid' : 'bad');
         return { ok: true, msg: out.join(' — ') };
       }
+      case 'comply': {
+        var t0 = sancTier();
+        if (!t0) return { ok: false, msg: 'لا عقوبات عليك' };
+        if (!spend(1)) return noOrders();
+        S.sanction = Math.max(0, (S.sanction || 0) - 2);
+        S.res.popularity = clamp(S.res.popularity - 3, 0, 100);
+        return { ok: true, msg: 'خطوة امتثال: العقوبات تراجعت إلى ' + SANCN[sancTier()] + ' (شعبية -3)' };
+      }
+      case 'devalue': {
+        if (!S.cur) S.cur = { rate: 100 };
+        if (curRate() <= 55) return { ok: false, msg: 'العملة منخفضة جداً بالفعل' };
+        if (!spend(1)) return noOrders();
+        S.cur.rate = clamp(S.cur.rate - 10, 40, 160);
+        S.ind.infl = clamp(S.ind.infl + 1.2, 0, 60);
+        S.res.budget += 6;
+        S.res.popularity = clamp(S.res.popularity - 2, 0, 100);
+        return { ok: true, msg: 'خفضت العملة إلى ' + Math.round(curRate()) + ': +6 مليار الآن، تضخم أعلى' };
+      }
       case 'cintel': {
         if (!S.spy) S.spy = { level: 1 };
         if (spyDef() >= 4) return { ok: false, msg: 'مكافحة التجسس في أعلى مستوى' };
@@ -1445,6 +1463,36 @@ window.G = (function () {
         S.rel[j] = clamp(S.rel[j] - 1, -100, 100);
       }
       g.push('قلق دولي من برنامجك النووي: علاقات تتراجع');
+    }
+  }
+
+  /* ================= 59: درجات العقوبات ================= */
+  var SANCN = ['لا عقوبات', 'عقوبات محدودة', 'عقوبات واسعة', 'عقوبات شاملة'];
+  function sancTier() {
+    var n = S.sanction || 0;
+    return n <= 0 ? 0 : (n <= 3 ? 1 : (n <= 7 ? 2 : 3));
+  }
+  var SANCDRAIN = [0, 0.8, 1.8, 3.2];
+  function sancTick(g) {
+    var t = sancTier();
+    if (!t) return;
+    var drain = SANCDRAIN[t];
+    S.res.budget -= drain;
+    S.ind.infl = clamp(S.ind.infl + [0, 0.15, 0.35, 0.6][t], 0, 60);
+    g.push('عقوبات ' + SANCN[t] + ': -' + drain.toFixed(1) + ' مليار وضغط على الأسعار');
+    if (S.turn % 6 === 0) S.sanction = Math.max(0, S.sanction - 1);
+  }
+
+  /* ================= 60: العملة ================= */
+  function curRate() { if (!S.cur) S.cur = { rate: 100 }; return S.cur.rate; }
+  function curTick(g) {
+    if (!S.cur) S.cur = { rate: 100 };
+    var drift = (S.ind.infl - 8) * 0.06 + sancTier() * 0.35;
+    S.cur.rate = clamp(S.cur.rate - drift, 40, 160);
+    var fx = (curRate() - 100) * 0.02;
+    S.res.budget += fx;
+    if (Math.abs(drift) > 0.6) {
+      g.push('العملة ' + Math.round(curRate()) + ' من ١٠٠ • ' + (drift > 0 ? 'ضغط نزولي' : 'تحسّن'));
     }
   }
 
@@ -2185,6 +2233,8 @@ window.G = (function () {
     try { cfTick(); } catch (eCf) {}
     try { counterTick(g7); } catch (eCt) {}
     try { nucTick(g7); } catch (eNu) {}
+    try { sancTick(g7); } catch (eSa) {}
+    try { curTick(g7); } catch (eCu) {}
     try { cabTick(g7); } catch (eB) {}
     /* مظاهرات */
     if (S.unrest > 55 && Math.random() < (S.unrest - 45) / 120) {
@@ -2365,6 +2415,7 @@ window.G = (function () {
     PARTIES: PARTIES, parties: parties, RATINGS: RATINGS, ratingName: ratingName, LINES: LINES,
     TERNAME: TERNAME, terrainOf: terrainOf, TERRAIN: TERRAIN,
     WGOALS: WGOALS, WGOALDESC: WGOALDESC, goalOf: goalOf, cfOf: cfOf,
-    NUC: NUC, nucStep: nucStep, spyDef: spyDef, spyOdds: spyOdds
+    NUC: NUC, nucStep: nucStep, spyDef: spyDef, spyOdds: spyOdds,
+    SANCN: SANCN, sancTier: sancTier, curRate: curRate
   };
 })();
