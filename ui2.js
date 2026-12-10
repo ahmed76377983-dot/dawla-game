@@ -1091,6 +1091,7 @@ window.UI = (function () {
       body += '<div class="row"><img class="fg" src="' + G.flag(iso) + '">' +
         '<div><div class="nm">' + G.nameOf(iso) + '</div><div class="m">جيش ' + fmtK(G.stats(iso).army) + '</div></div>' +
         '<div class="m">فرصك ' + p + '%</div>' +
+        '<div class="m">أرض ' + (G.TERNAME[G.terrainOf(iso)] || 'سهول') + (G.terrainOf(iso) === 'plain' ? '' : ' • الهجوم أصعب') + '</div>' +
         '<div class="bar"><i class="' + (p < 45 ? 'bad' : 'gold') + '" style="width:' + p + '%"></i></div>' +
         '<div class="sp">' + (ongoing
           ? '<span class="tag bad">حرب</span><button class="b" data-a="peace" data-iso="' + iso + '">وقف النار</button>'
@@ -1349,6 +1350,19 @@ window.UI = (function () {
     var S = G.state();
     var UC = { inf: ['مشاة', 6, 1, 12], arm: ['مدرعات', 14, 2, 18], air: ['طيران', 26, 3, 10], navy: ['بحرية', 30, 3, 12] };
     var body = '<div class="hint">التدريب يستهلك قوة بشرية ويأخذ شهوراً. الإمداد ينقص كل شهر؛ نقصه يضعف الوحدات.</div>';
+    var wars = Object.keys(S.d.war || {}).filter(function (k) { return S.d.war[k]; });
+    if (wars.length) {
+      var wm = S.warM || {}, paid = S.logi || 0;
+      body += '<div class="box"><h4>' + ico('sword') + ' خطوط الإمداد</h4>';
+      wars.forEach(function (iso) {
+        var mo = wm[iso] || 0, drain = (1.4 + wars.length * 0.6);
+        body += '<div class="row"><div><div class="nm">' + G.nameOf(iso) + '</div>' +
+          '<div class="m">شهر ' + (mo + 1) + ' في الحرب • تآكل الروح ' + (paid ? 'متوقف' : '-' + drain.toFixed(1) + ' شهرياً') + '</div></div>' +
+          '<div class="m">' + (paid ? '<span class="tag">إمداد مضمون</span>' : '<span class="tag bad">بلا إمداد</span>') + '</div></div>';
+      });
+      body += '<div class="s">كل شهر حرب يبعد الجيش عن قواعده ويرفع كلفة الإمداد.</div>' +
+        '<button class="b" data-a="logistics">اعقد صفقة إمداد (شهر واحد)</button></div>';
+    }
     var mor0 = S.morale || { inf: 70, arm: 70, air: 70, navy: 70 };
     body += '<div class="box"><h4>' + ico('sword') + ' تشكيل الجيش</h4><div class="forma">';
     Object.keys(UC).forEach(function (k) {
@@ -2960,3 +2974,4 @@ document.addEventListener('DOMContentLoaded', function () { window.UI.init(); })
   if (window.__applySet) window.__applySet();
   if (window.__autoTick) window.__autoTick();
 })();
+
