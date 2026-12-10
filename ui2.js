@@ -55,6 +55,7 @@ window.UI = (function () {
     return grp(Math.round(n)) + ' ألف';
   }
   function num(n) { return grp(Math.round(n)); }
+  function fmtNum(n) { return grp(Math.round(n)); }
   function monthName(m) { return D.MONTHS[(m - 1) % 12]; }
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
 
