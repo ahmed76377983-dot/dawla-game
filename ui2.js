@@ -1100,9 +1100,7 @@ window.UI = (function () {
             ? '<span class="tag">هدنة ' + G.cfOf(iso) + ' شهر</span>'
             : '<button class="b danger" data-a="war" data-iso="' + iso + '">أعلن الحرب</button>')) +
         '</div>' +
-        '<div class="sp wgoal">' + ['land', 'regime', 'punish'].map(function (g) {
-          return '<button class="gchip' + (G.goalOf(iso) === g ? ' on' : '') + '" data-a="wargoal" data-iso="' + iso + '" data-g="' + g + '">' + G.GOALS[g] + '</button>';
-        }).join('') + '</div>' +
+        '<div class="sp wgoal"><button class="gchip on" data-a="cyclegoal" data-iso="' + iso + '">الهدف: ' + G.GOALS[G.goalOf(iso)] + '</button></div>' +
         '</div>';
     });
     body = '<div class="hint">اختر هدف الحرب لكل دولة: الأرض والمكاسب، تغيير النظام، أو تأديب فقط. الهدف يحدد مكاسب النصر وخسائر العلاقات.</div>' + body;
@@ -2537,6 +2535,13 @@ window.UI = (function () {
         window.__bigPause = 0;
         handleAction(a, iso);
       }, 200);
+      return;
+    }
+    if (a === 'cyclegoal') {
+      var gl = ['land', 'regime', 'punish'], cur = gl.indexOf(G.goalOf(iso));
+      var rs2 = G.act('wargoal', iso, gl[(cur + 1) % 3]);
+      if (rs2.msg) toast(rs2.msg);
+      rerender();
       return;
     }
     if (a === 'askwar') { pendingWar = iso; rerender(); return; }
