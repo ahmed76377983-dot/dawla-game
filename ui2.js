@@ -3,7 +3,7 @@
 window.UI = (function () {
   var D = window.DATA, MD = window.MAPDATA, G = window.G, ico = D.ico;
   var stage, ui, svgEl, cardEl, sheetEl, toastEl, pauseEl;
-  var curPanel = null, curCard = null, pendingWar = null, scale = 1, cardPos = null, mapwrap = null;
+  var curPanel = null, curCard = null, pendingWar = null, scale = 1, cardPos = null, mapwrap = null, mapDeferred = false;
 
   var AVATAR = '<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice">' +
     '<defs><linearGradient id="bg" x1="0" y1="0" x2="0.3" y2="1"><stop offset="0" stop-color="#6d7c59"/><stop offset="1" stop-color="#26301e"/></linearGradient>' +
@@ -195,6 +195,7 @@ window.UI = (function () {
           return;
         }
         ov.remove();
+        if (mapDeferred) { mapDeferred = false; buildMap(); }
         if (!seen) setTimeout(function () { showTour(0); }, 300);
         return;
       }
@@ -737,7 +738,7 @@ window.UI = (function () {
     nudgeLabels();
     scaleLabels(mz.k);
     frameHome(Math.max(620, Math.round(1920 * window.innerHeight / window.innerWidth)));
-    if (window.requestAnimationFrame) requestAnimationFrame(function () { scaleLabels(mz.k); });
+    if (window.requestAnimationFrame) requestAnimationFrame(function () { if (document.fonts && document.fonts.status === 'loading') scaleLabels(mz.k); });
   }
   function buildMap() {
     renderMapSvg();
@@ -1922,9 +1923,9 @@ window.UI = (function () {
       var seen0 = false;
       try { seen0 = localStorage.getItem('dawla.seen') === '1'; } catch (e) {}
       if (!seen0) setTimeout(function () { showTour(0); }, 500);
-    } else if (!/shot=|heat=1|mo=1|me=/.test(location.hash || '')) bootScreen();
+    } else if (!/shot=|heat=1|mo=1|me=/.test(location.hash || '')) { bootScreen(); mapDeferred = true; }
     chrome();
-    buildMap();
+    if (!mapDeferred) buildMap();
     bindMap();
     fit();
     window.addEventListener('resize', fit);
