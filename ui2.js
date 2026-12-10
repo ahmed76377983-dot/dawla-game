@@ -359,6 +359,7 @@ window.UI = (function () {
       for (var i = 0; i < paths.length; i++) {
         var iso = paths[i].getAttribute('data-iso');
         paths[i].classList.toggle('hostile', !!S.d.war[iso]);
+        paths[i].classList.toggle('ally', !!S.d.ally[iso] && !S.d.war[iso]);
         paths[i].classList.toggle('sel', curCard === iso);
         if (S.heat) {
           var hv = iso === S.me ? (100 - S.unrest) : (S.rel[iso] == null ? 50 : S.rel[iso]);
@@ -367,7 +368,36 @@ window.UI = (function () {
           paths[i].style.fill = '';
         }
       }
+      // حلقة ذهبية ترسم نفسها حول الدولة المختارة
+      var selP = svgEl.querySelector('path.c.sel');
+      var ring = document.getElementById('selring');
+      if (selP) {
+        try {
+          var bb2 = selP.getBBox(), pad2 = Math.max(4, Math.min(bb2.width, bb2.height) * 0.06);
+          if (!ring) {
+            ring = document.createElementNS('http://www.w3.org/2000/svg', 'ellipse');
+            ring.setAttribute('id', 'selring');
+            ring.setAttribute('pathLength', '100');
+            svgEl.appendChild(ring);
+          }
+          ring.setAttribute('cx', (bb2.x + bb2.width / 2).toFixed(1));
+          ring.setAttribute('cy', (bb2.y + bb2.height / 2).toFixed(1));
+          ring.setAttribute('rx', (bb2.width / 2 + pad2).toFixed(1));
+          ring.setAttribute('ry', (bb2.height / 2 + pad2).toFixed(1));
+          if (ring.__iso !== curCard) { ring.__iso = curCard; ring.classList.remove('draw'); void ring.getBoundingClientRect(); ring.classList.add('draw'); }
+        } catch (e) {}
+      } else if (ring && ring.parentNode) { ring.parentNode.removeChild(ring); }
     }
+    // item 23: مزاج الموسم يغيّر لون الخريطة
+    try {
+      var mth = S.m, tint = mth >= 12 || mth <= 2 ? 'rgba(140,190,255,.11)'
+        : (mth >= 6 && mth <= 8 ? 'rgba(255,196,110,.11)'
+        : (mth >= 9 && mth <= 11 ? 'rgba(255,150,80,.09)' : 'rgba(150,220,140,.08)'));
+      if (document.documentElement.__tint !== tint) {
+        document.documentElement.__tint = tint;
+        document.documentElement.style.setProperty('--season', tint);
+      }
+    } catch (e2) {}
   }
 
 
