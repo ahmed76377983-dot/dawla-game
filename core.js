@@ -304,6 +304,7 @@ window.G = (function () {
       ind: { unemp: 12, infl: 9, sec: 55, appr: 50 }, decs: [], media: { lvl: 0, spin: 0 }, courts: { lvl: 1 },
       tech: { pts: 0, done: [] }, infra: { roads: 1, power: 1, water: 1, net: 1 }, era: 0, rank: 0, rankTop: [], goals: [], endgame: null,
       set: { theme: 'night', size: 'm', sound: 0, haptics: 1, motion: 1, speed: 1, auto: 0 },
+      hist: [], log: [],
       news: [], reports: [], last: null
     };
     save();
@@ -366,6 +367,8 @@ window.G = (function () {
       if (!S.set.size) S.set.size = 'm';
       if (S.set.speed == null) S.set.speed = 1;
       if (S.set.auto == null) S.set.auto = 0;
+      if (!S.hist) S.hist = [];
+      if (!S.log) S.log = [];
       Object.keys(S.cab).forEach(function (kk) { if (!S.cab[kk].nm) S.cab[kk].nm = pick(MINNAMES); });
       if (!S.min) S.min = { trade: 1, production: 1, taxes: 1, bank: 1, laws: 1, edu: 1, infra: 1, science: 1 };
       if (!S.rel) S.rel = {};
@@ -1610,6 +1613,9 @@ window.G = (function () {
       }
     }
     S.pop = Math.round((S.pop + S.pop * 0.0009) * 10) / 10;
+    if (!S.hist) S.hist = [];
+    S.hist.push({ m: rep.m, y: rep.y, b: Math.round(S.res.budget * 10) / 10, p: Math.round(S.pop * 10) / 10, pop: Math.round(S.res.popularity) });
+    if (S.hist.length > 36) S.hist.shift();
     save();
     return rep;
   }
