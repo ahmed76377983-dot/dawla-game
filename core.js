@@ -301,6 +301,7 @@ window.G = (function () {
       groups: [], black: 0,
       opp: { name: OPPNAMES[0], power: 22, tr: 0 },
       ach: [], elec: { at: 48, won: 0, last: null }, crisis: null, calm: 0,
+      ind: { unemp: 12, infl: 9, sec: 55, appr: 50 }, decs: [], media: { lvl: 0, spin: 0 }, courts: { lvl: 1 },
       news: [], reports: [], last: null
     };
     save();
@@ -348,6 +349,10 @@ window.G = (function () {
       if (!S.elec) S.elec = { at: S.turn + 48, won: 0, last: null };
       if (S.crisis === undefined) S.crisis = null;
       if (S.calm == null) S.calm = 0;
+      if (!S.ind) S.ind = { unemp: 12, infl: 9, sec: 55, appr: 50 };
+      if (!S.decs) S.decs = [];
+      if (!S.media) S.media = { lvl: 0, spin: 0 };
+      if (!S.courts) S.courts = { lvl: 1 };
       Object.keys(S.cab).forEach(function (kk) { if (!S.cab[kk].nm) S.cab[kk].nm = pick(MINNAMES); });
       if (!S.min) S.min = { trade: 1, production: 1, taxes: 1, bank: 1, laws: 1, edu: 1, infra: 1, science: 1 };
       if (!S.rel) S.rel = {};
@@ -383,7 +388,10 @@ window.G = (function () {
     hospital: { n: 'مستشفى', cost: 14, months: 2, d: 'الشعبية +5' },
     housing: { n: 'إسكان', cost: 15, months: 3, d: 'الشعبية +4 والاضطراب -3' },
     port: { n: 'ميناء', cost: 22, months: 3, d: 'الصناعة +4 والدخل +1 مليار' },
-    airport: { n: 'مطار', cost: 20, months: 3, d: 'الشعبية +3 والصناعة +2' }
+    airport: { n: 'مطار', cost: 20, months: 3, d: 'الشعبية +3 والصناعة +2' },
+    dam: { n: 'السد العالي الجديد', cost: 45, months: 8, d: 'الطاقة +14 والغذاء +8 والمياه +12' },
+    metro: { n: 'مترو العاصمة', cost: 38, months: 7, d: 'الصناعة +6 والشعبية +6 والاضطراب -5' },
+    city: { n: 'مدينة اقتصادية', cost: 55, months: 9, d: 'الصناعة +9 والدخل +3 مليار والشعبية +4' }
   };
   var MINP = {
     fin: { n: 'وزير المالية', d: 'دخل +0.35 مليار لكل مستوى' },
@@ -413,6 +421,44 @@ window.G = (function () {
     { id: 'calm', n: 'سنة هادئة', d: 'سنة كاملة بلا حرب', f: function () { return (S.calm || 0) >= 12; } },
     { id: 'elec', n: 'تفويض شعبي', d: 'الفوز في انتخابات', f: function () { return S.elec && S.elec.won > 0; } }
   ];
+
+  /* ===== batch 7: قرارات، مؤشرات، إعلام، قضاء ===== */
+  var DECS = [
+    { id: 'wage', t: 'رفع الحد الأدنى للأجور', d: 'النقابات تضغط قبل مؤتمرها السنوي، وأصحاب المصانع يحذرون من التكلفة.', opts: [
+      { n: 'وافق (8 مليار)', cost: 8, fx: { pop: 5, unrest: -4, infl: 2 } },
+      { n: 'ارفض', fx: { pop: -3, unrest: 2 } }] },
+    { id: 'bread', t: 'دعم رغيف الخبز', d: 'سعر القمح ارتفع والمخابز تهدد بالإغلاق.', opts: [
+      { n: 'دعم كامل (10 مليار)', cost: 10, fx: { food: 6, pop: 4, infl: 1 } },
+      { n: 'دعم جزئي (5 مليار)', cost: 5, fx: { food: 3, pop: 1 } },
+      { n: 'لا دعم', fx: { pop: -4, unrest: 3 } }] },
+    { id: 'strike', t: 'إضراب عمال المصانع', d: 'عمال أكبر مصنع أوقفوا الخطوط وطالبوا بزيادة الأجور.', opts: [
+      { n: 'استجب للمطالب (4 مليار)', cost: 4, fx: { pop: 3, unrest: -5, industry: -1 } },
+      { n: 'أرسل الأمن', fx: { unrest: 4, pop: -2, sec: 3 } }] },
+    { id: 'press', t: 'قانون تنظيم الصحافة', d: 'مشروع قانون يوسع صلاحيات الرقابة على الصحف.', opts: [
+      { n: 'أقرّه', fx: { sec: 4, pop: -3, unrest: 2 } },
+      { n: 'ارفضه', fx: { pop: 2, sec: -1 } }] },
+    { id: 'judge', t: 'قاضٍ جديد للمحكمة العليا', d: 'مقعد شاغر في المحكمة العليا والقرار بيدك.', opts: [
+      { n: 'قاضٍ إصلاحي (6 مليار)', cost: 6, fx: { corrupt: -5, pop: 2 } },
+      { n: 'قاضٍ موالٍ', fx: { corrupt: 3, sec: 2, pop: -1 } }] },
+    { id: 'flood', t: 'فيضان في الدلتا', d: 'مياه الفيضان غمرت قرى ومحاصيل في الشمال.', opts: [
+      { n: 'إغاثة عاجلة (7 مليار)', cost: 7, fx: { pop: 4, unrest: -3, food: -1 } },
+      { n: 'تجاهل', fx: { pop: -5, unrest: 4, food: -3 } }] }
+  ];
+
+  function applyFx(fx) {
+    if (!fx) return;
+    Object.keys(fx).forEach(function (k) {
+      var v = fx[k];
+      if (k === 'budget') S.res.budget += v;
+      else if (k === 'corrupt') S.corrupt = clamp((S.corrupt == null ? 22 : S.corrupt) + v, 0, 100);
+      else if (k === 'infl') S.ind.infl = clamp(S.ind.infl + v, 0, 60);
+      else if (k === 'unemp') S.ind.unemp = clamp(S.ind.unemp + v, 1, 45);
+      else if (k === 'sec') S.ind.sec = clamp(S.ind.sec + v, 0, 100);
+      else if (k === 'unrest') S.unrest = clamp(S.unrest + v, 0, 100);
+      else if (k === 'pop') S.res.popularity = clamp(S.res.popularity + v, 0, 100);
+      else if (S.res[k] != null) S.res[k] = clamp(S.res[k] + v, 0, 100);
+    });
+  }
 
   function act(a, iso) {
     var r = { ok: false, msg: '' };
@@ -836,6 +882,68 @@ window.G = (function () {
         note('بدأ إنشاء ' + bp.n + ' — ' + bp.months + ' شهر', 'mid');
         return { ok: true, msg: 'إنشاء ' + bp.n + ' بدأ، ينتهي بعد ' + bp.months + ' شهر' };
       }
+      case 'dec': {
+        var pair = String(iso).split(':');
+        var di = parseInt(pair[0], 10), oi = parseInt(pair[1], 10);
+        var did = S.decs[di], dec = null;
+        DECS.forEach(function (d) { if (d.id === did) dec = d; });
+        if (!dec || !dec.opts[oi]) return { ok: false, msg: 'القرار لم يعد متاحاً' };
+        var opt = dec.opts[oi];
+        if (opt.cost && S.res.budget < opt.cost) return { ok: false, msg: 'الميزانية لا تكفي (' + opt.cost + ' مليار)' };
+        if (opt.cost) S.res.budget -= opt.cost;
+        applyFx(opt.fx);
+        S.decs.splice(di, 1);
+        note(dec.t + ' — ' + opt.n, 'mid');
+        return { ok: true, msg: dec.t + ': ' + opt.n };
+      }
+      case 'tv': {
+        if (S.res.budget < 6) return { ok: false, msg: 'الميزانية لا تكفي (6 مليار)' };
+        if (!spend(1)) return noOrders();
+        S.res.budget -= 6;
+        S.media.lvl = Math.min(4, (S.media.lvl || 0) + 0.5);
+        S.media.spin = (S.media.spin || 0) + 0.6;
+        applyFx({ pop: 3, unrest: -2 });
+        note('حملة تلفزيونية — الشعبية +3', 'good');
+        return { ok: true, msg: 'حملة تلفزيونية: الشعبية +3 والاضطراب -2' };
+      }
+      case 'social': {
+        if (S.res.budget < 3) return { ok: false, msg: 'الميزانية لا تكفي (3 مليار)' };
+        if (!spend(1)) return noOrders();
+        S.res.budget -= 3;
+        S.media.lvl = Math.min(4, (S.media.lvl || 0) + 0.25);
+        S.media.spin = (S.media.spin || 0) + 0.35;
+        applyFx({ pop: 1.5, unrest: -0.5 });
+        note('حملة على السوشيال ميديا', 'good');
+        return { ok: true, msg: 'حملة رقمية: الشعبية +1.5' };
+      }
+      case 'press': {
+        if (S.res.budget < 4) return { ok: false, msg: 'الميزانية لا تكفي (4 مليار)' };
+        if (!spend(1)) return noOrders();
+        S.res.budget -= 4;
+        S.media.lvl = Math.min(4, (S.media.lvl || 0) + 0.25);
+        applyFx({ sec: 4, pop: -1, unrest: 2 });
+        note('سيطرة على الصحافة — أمن +4 وشعبية -1', 'mid');
+        return { ok: true, msg: 'الأمن +4 • الشعبية -1 • الاضطراب +2' };
+      }
+      case 'trial': {
+        if (!spend(1)) return noOrders();
+        var who = pick(['وزير سابق', 'مسؤول جمارك', 'مدير شركة حكومية']);
+        applyFx({ corrupt: -6, pop: 2, unrest: 1 });
+        S.cab.fin.loy = clamp(S.cab.fin.loy - 8, 20, 98);
+        note('محاكمة ' + who + ' — الفساد -6', 'good');
+        return { ok: true, msg: 'محاكمة ' + who + ': الفساد -6 والشعبية +2' };
+      }
+      case 'justice': {
+        if (S.courts.lvl >= 4) return { ok: false, msg: 'الإصلاح القضائي وصل أقصاه' };
+        var jc = 12 + (S.courts.lvl - 1) * 8;
+        if (S.res.budget < jc) return { ok: false, msg: 'الميزانية لا تكفي (' + jc + ' مليار)' };
+        if (!spend(1)) return noOrders();
+        S.res.budget -= jc;
+        S.courts.lvl++;
+        applyFx({ corrupt: -3, sec: 3 });
+        note('إصلاح قضائي — المستوى ' + S.courts.lvl, 'good');
+        return { ok: true, msg: 'القضاء المستوى ' + S.courts.lvl + ' — الفساد يتراجع كل شهر' };
+      }
       case 'import': {
         var idx = parseInt(iso, 10);
         var of = S.offers && S.offers[idx];
@@ -1094,6 +1202,22 @@ window.G = (function () {
           if (prk === 'housing') { S.res.popularity = clamp(S.res.popularity + 4, 0, 100); S.unrest = clamp(S.unrest - 3, 0, 100); }
           if (prk === 'port') { S.res.industry = clamp(S.res.industry + 4, 0, 100); S.res.budget += 1; }
           if (prk === 'airport') { S.res.popularity = clamp(S.res.popularity + 3, 0, 100); S.res.industry = clamp(S.res.industry + 2, 0, 100); }
+          if (prk === 'dam') {
+            S.res.energy = clamp(S.res.energy + 14, 0, 100);
+            S.res.food = clamp(S.res.food + 8, 0, 100);
+            S.water = clamp((S.water || 50) + 12, 0, 100);
+            S.res.popularity = clamp(S.res.popularity + 3, 0, 100);
+          }
+          if (prk === 'metro') {
+            S.res.industry = clamp(S.res.industry + 6, 0, 100);
+            S.res.popularity = clamp(S.res.popularity + 6, 0, 100);
+            S.unrest = clamp(S.unrest - 5, 0, 100);
+          }
+          if (prk === 'city') {
+            S.res.industry = clamp(S.res.industry + 9, 0, 100);
+            S.res.budget += 3;
+            S.res.popularity = clamp(S.res.popularity + 4, 0, 100);
+          }
           g3.push('اكتمل ' + bp2.n + ' — ' + bp2.d);
           S.build.splice(bi, 1);
         }
@@ -1252,8 +1376,41 @@ window.G = (function () {
       if (a.f()) { S.ach.push(a.id); note('وسام: ' + a.n, 'good'); g6.push('وسام جديد: ' + a.n); }
     });
 
+    /* ===== batch 7: مؤشرات، فساد، إعلام، قرارات ===== */
+    var g7 = [];
+    if (!S.ind) S.ind = { unemp: 12, infl: 9, sec: 55, appr: 50 };
+    if (!S.media) S.media = { lvl: 0, spin: 0 };
+    if (!S.courts) S.courts = { lvl: 1 };
+    if (!S.decs) S.decs = [];
+    var inflN = 6 + (S.res.budget < 0 ? 5 : 0) + S.black * 0.07 + (S.taxRate === 2 ? 3 : 0) +
+      S.prices.goods * 0.012 + rnd(-1, 1);
+    var unempN = 17 - S.res.industry * 0.11 + (S.civil ? 9 : 0) + wars * 0.5 + rnd(-0.8, 0.8);
+    var secN = 100 - S.unrest * 0.85 - wars * 6 + S.courts.lvl * 3 + (S.media.lvl > 0 ? 2 : 0);
+    S.ind.infl = clamp(S.ind.infl * 0.55 + inflN * 0.45, 0, 60);
+    S.ind.unemp = clamp(S.ind.unemp * 0.7 + unempN * 0.3, 1, 45);
+    S.ind.sec = clamp(S.ind.sec * 0.6 + secN * 0.4, 0, 100);
+    S.ind.appr = clamp(S.res.popularity * 0.7 + S.ind.sec * 0.3 - S.ind.infl * 0.4, 0, 100);
+    S.corrupt = clamp((S.corrupt == null ? 22 : S.corrupt) + 0.3 - S.courts.lvl * 0.4 + rnd(-0.4, 0.4), 0, 100);
+    if (S.media.spin > 0) {
+      S.res.popularity = clamp(S.res.popularity + S.media.spin * 0.2, 0, 100);
+      S.media.spin = Math.max(0, S.media.spin - 0.15);
+    }
+    g7.push('بطالة ' + S.ind.unemp.toFixed(1) + '% • تضخم ' + S.ind.infl.toFixed(1) + '%' +
+      ' • أمن ' + Math.round(S.ind.sec) + ' • قبول ' + Math.round(S.ind.appr) + ' • فساد ' + Math.round(S.corrupt) + '%');
+    /* قرارات رئاسية جديدة */
+    if (S.decs.length < 3) {
+      var avail = DECS.filter(function (d) { return S.decs.indexOf(d.id) < 0; });
+      while (S.decs.length < 3 && avail.length) {
+        var dd = avail.splice(ri(0, avail.length - 1), 1)[0];
+        S.decs.push(dd.id);
+      }
+    }
+    if (S.decs.length) g7.push('قرارات تنتظرك: ' + S.decs.length);
+
     var rep = {
-      m: S.m, y: S.y, lines: lines, reactions: reactions, g3: g3, g6: g6,
+      m: S.m, y: S.y, lines: lines, reactions: reactions, g3: g3, g6: g6, g7: g7,
+      ind: { unemp: S.ind.unemp, infl: S.ind.infl, sec: S.ind.sec, appr: S.ind.appr },
+      decs: S.decs.slice(),
       crisis: S.crisis ? { n: S.crisis.n, left: S.crisis.left } : null,
       opp: Math.round(S.opp.power), ach: S.ach.slice(0),
       event: { h: ev.h, d: ev.d, tone: ev.tone },
@@ -1290,6 +1447,6 @@ window.G = (function () {
     newGame: newGame, load: load, save: save, reset: reset, state: state,
     act: act, endMonth: endMonth, nameOf: nameOf, stats: stats, rel: rel,
     strength: strength, flag: flag, clamp: clamp, BUILD: BUILD, MINP: MINP, TRAITS: TRAITS,
-    ACHS: ACHS, CRISES: CRISES, OPPTR: OPPTR
+    ACHS: ACHS, CRISES: CRISES, OPPTR: OPPTR, DECS: DECS
   };
 })();
