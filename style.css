@@ -342,8 +342,8 @@ body.showlbl .btn .lbl{display:block}
   border:1px solid rgba(156,122,43,.38);box-shadow:0 1px 0 rgba(255,255,255,.7) inset}
 .sheet .row .nm{color:var(--ink)}
 .sheet .row .m{color:var(--ink-s)}
-.sheet .box{background:linear-gradient(180deg,rgba(255,255,255,.70),rgba(255,255,255,.40));
-  border:1px solid rgba(156,122,43,.40)}
+.sheet .box{background:linear-gradient(180deg,rgba(255,255,255,.94),rgba(252,247,235,.88));
+  border:1px solid rgba(156,122,43,.52);box-shadow:0 1px 2px rgba(90,60,10,.10)}
 .sheet .box h4{color:#8a6a1e}
 .sheet .box .big{color:var(--ink)}
 .sheet .box .s{color:var(--ink-s)}
