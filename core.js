@@ -259,7 +259,9 @@ window.G = (function () {
       ? { army: S.res.army * (0.78 + ((S.supply.fuel + S.supply.ammo) / 400)) * (1 - S.unrest / 260) * (0.82 + avgMorale() / 390) * (S.civil ? 0.72 : 1),
           industry: S.res.industry, popularity: S.res.popularity }
       : stats(iso);
-    return c.army * (0.60 + c.industry / 200) * (0.70 + c.popularity / 150);
+    var v = c.army * (0.60 + c.industry / 200) * (0.70 + c.popularity / 150);
+    if (iso !== S.me && S.d && S.d.blockade && S.d.blockade[iso]) v *= 0.85;
+    return v;
   }
   function flag(iso) { return (window.FLAGS && window.FLAGS[iso.toUpperCase()]) || ''; }
 
@@ -280,7 +282,7 @@ window.G = (function () {
       taxRate: 1,
       loanRate: 0.012,
       rel: rels,
-      d: { embassy: {}, pact: {}, ally: {}, embargo: {}, war: {} },
+      d: { embassy: {}, pact: {}, ally: {}, embargo: {}, war: {}, aid: {}, org: {}, sanction: {}, blockade: {} },
       min: { trade: 1, production: 1, taxes: 1, bank: 1, laws: 1, edu: 1, infra: 1, science: 1 },
       prices: { wheat: 100, oil: 100, goods: 100 },
       mil: { inf: 6, arm: 2, air: 1, navy: 1 },
@@ -334,6 +336,10 @@ window.G = (function () {
       if (!S.intel) S.intel = {};
       if (!S.me) S.me = 'EG';
       if (!S.d) S.d = { embassy: {}, pact: {}, ally: {}, embargo: {}, war: {} };
+      if (!S.d.aid) S.d.aid = {};
+      if (!S.d.org) S.d.org = {};
+      if (!S.d.sanction) S.d.sanction = {};
+      if (!S.d.blockade) S.d.blockade = {};
       if (!S.prices) S.prices = { wheat: 100, oil: 100, goods: 100 };
       if (!S.min) S.min = { trade: 1, production: 1, taxes: 1, bank: 1, laws: 1, edu: 1, infra: 1, science: 1 };
       if (!S.rel) S.rel = {};
@@ -355,7 +361,12 @@ window.G = (function () {
 
   /* ------------------------------ الأوامر ------------------------------ */
   var LBL = { food: 'الغذاء', energy: 'الطاقة', industry: 'الصناعة', budget: 'الميزانية', army: 'الجيش', popularity: 'الشعبية' };
-  var COST = { embassy: 3, pact: 5, alliance: 10, unvote: 2, aid: 0, speech: 2, media: 6, subsidy: 8, salaries: 12 };
+  var COST = { embassy: 3, pact: 5, alliance: 10, unvote: 2, aid: 6, speech: 2, media: 6, subsidy: 8, salaries: 12, blockade: 4 };
+  var ORGS = [
+    { id: 'arab', name: 'الجامعة العربية', cost: 6, rel: 3 },
+    { id: 'au', name: 'الاتحاد الأفريقي', cost: 5, rel: 2 },
+    { id: 'brics', name: 'بريكس', cost: 12, rel: 4 }
+  ];
 
   var BUILD = {
     factory: { n: 'مصنع', cost: 18, months: 3, d: 'الصناعة +6' },
@@ -414,6 +425,50 @@ window.G = (function () {
         S.res.popularity = clamp(S.res.popularity + 1, 0, 100);
         note('صوّتت مصر لصالح ' + nm + ' في الأمم المتحدة', 'good');
         return { ok: true, msg: 'تصويت الأمم المتحدة لصالح ' + nm + ' — العلاقة +5' };
+      case 'aid': {
+        if (S.res.budget < COST.aid) return { ok: false, msg: 'الميزانية لا تكفي (6 مليار)' };
+        if (!spend(1)) return noOrders();
+        S.res.budget -= COST.aid;
+        var ag = S.d.ally[iso] ? 16 : 12;
+        S.rel[iso] = clamp(rel(iso) + ag, -100, 100);
+        S.res.popularity = clamp(S.res.popularity - 1, 0, 100);
+        S.d.aid[iso] = (S.d.aid[iso] || 0) + 1;
+        if (S.d.sanction[iso] && rel(iso) > 45) delete S.d.sanction[iso];
+        note('مساعدات مصرية لـ' + nm, 'good');
+        return { ok: true, msg: 'مساعدات 6 مليار لـ' + nm + ' — العلاقة +' + ag };
+      }
+      case 'blockade': {
+        if (S.d.blockade[iso]) {
+          if (!spend(1)) return noOrders();
+          delete S.d.blockade[iso];
+          S.rel[iso] = clamp(rel(iso) + 4, -100, 100);
+          note('رفعت الحصار البحري عن ' + nm, 'good');
+          return { ok: true, msg: 'رُفع الحصار عن ' + nm };
+        }
+        if ((S.mil.navy || 0) < 1) return { ok: false, msg: 'تحتاج وحدة بحرية واحدة على الأقل' };
+        if (S.res.budget < COST.blockade) return { ok: false, msg: 'الميزانية لا تكفي (4 مليار)' };
+        if (!spend(2)) return noOrders();
+        S.res.budget -= COST.blockade;
+        S.d.blockade[iso] = true;
+        S.rel[iso] = clamp(rel(iso) - 18, -100, 100);
+        S.res.popularity = clamp(S.res.popularity + 3, 0, 100);
+        if (Math.random() < 0.65) S.d.sanction[iso] = true;
+        note('حصار بحري على ' + nm, 'bad');
+        return { ok: true, msg: 'حصار بحري على ' + nm + ' — قوته -15%، العلاقة -18' + (S.d.sanction[iso] ? '، وردّ بعقوبات عليك' : '') };
+      }
+      case 'joinorg': {
+        var org = null;
+        ORGS.forEach(function (o) { if (o.id === iso) org = o; });
+        if (!org) return { ok: false, msg: 'منظمة غير معروفة' };
+        if (S.d.org[org.id]) return { ok: false, msg: 'عضو بالفعل في ' + org.name };
+        if (S.res.budget < org.cost) return { ok: false, msg: 'الميزانية لا تكفي (' + org.cost + ' مليار)' };
+        if (!spend(1)) return noOrders();
+        S.res.budget -= org.cost;
+        S.d.org[org.id] = true;
+        Object.keys(S.rel).forEach(function (k) { S.rel[k] = clamp(S.rel[k] + org.rel, -100, 100); });
+        note('انضمت مصر إلى ' + org.name, 'good');
+        return { ok: true, msg: 'انضمام إلى ' + org.name + ' — العلاقة +' + org.rel + ' مع الجميع' };
+      }
       case 'embargo':
         if (S.d.embargo[iso]) {
           if (!spend(1)) return noOrders();
@@ -934,6 +989,30 @@ window.G = (function () {
         note(reactions[0], 'mid');
       }
     }
+
+
+    /* تحالفات ومنظمات ومساعدات وعقوبات */
+    Object.keys(S.d.ally).forEach(function (iso) {
+      if (S.d.ally[iso] && rel(iso) > 60 && Math.random() < 0.3) {
+        var gft = Math.round(rnd(2, 5) * 10) / 10;
+        S.res.budget += gft;
+        reactions.push(nameOf(iso) + ' أرسلت منحة ' + gft + ' مليار');
+        note(nameOf(iso) + ' أرسلت منحة ' + gft + ' مليار', 'good');
+      }
+    });
+    var dues = 0;
+    if (S.d.org.arab) dues += 1;
+    if (S.d.org.au) dues += 0.8;
+    if (S.d.org.brics) dues += 1.5;
+    if (dues > 0) {
+      S.res.budget -= dues;
+      S.res.popularity = clamp(S.res.popularity + 0.6, 0, 100);
+    }
+    Object.keys(S.d.sanction).forEach(function (iso) {
+      if (!S.d.sanction[iso]) return;
+      S.res.budget -= 1.2;
+      reactions.push('عقوبات ' + nameOf(iso) + ' عليك: -1.2 مليار هذا الشهر');
+    });
 
     var aiDelta = S.res.budget - econAfter;
 
