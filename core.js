@@ -233,9 +233,30 @@ window.G = (function () {
     return c;
   }
   function rel(iso) { return (iso in S.rel) ? S.rel[iso] : stats(iso).rel; }
+  function casualties(frac) {
+    var lost = 0;
+    ['inf', 'arm', 'air', 'navy'].forEach(function (k) {
+      var have = S.mil[k] || 0;
+      var l = Math.min(have, Math.round(have * frac + (have > 0 ? 0.4 : 0)));
+      S.mil[k] = have - l;
+      lost += l;
+    });
+    return lost;
+  }
+  function moraleHit(d) {
+    if (!S.morale) S.morale = { inf: 70, arm: 70, air: 70, navy: 70 };
+    ['inf', 'arm', 'air', 'navy'].forEach(function (k) {
+      S.morale[k] = clamp(S.morale[k] + d, 0, 100);
+    });
+    return Math.round(avgMorale()) + '%';
+  }
+  function avgMorale() {
+    var m = S.morale || { inf: 70, arm: 70, air: 70, navy: 70 };
+    return (m.inf + m.arm + m.air + m.navy) / 4;
+  }
   function strength(iso) {
     var c = iso === S.me
-      ? { army: S.res.army * (0.78 + ((S.supply.fuel + S.supply.ammo) / 400)) * (1 - S.unrest / 260),
+      ? { army: S.res.army * (0.78 + ((S.supply.fuel + S.supply.ammo) / 400)) * (1 - S.unrest / 260) * (0.82 + avgMorale() / 390) * (S.civil ? 0.72 : 1),
           industry: S.res.industry, popularity: S.res.popularity }
       : stats(iso);
     return c.army * (0.60 + c.industry / 200) * (0.70 + c.popularity / 150);
@@ -272,7 +293,7 @@ window.G = (function () {
       sanction: 0,
       unrest: 12,
       cab: { fin: { lv: 1, tr: 0, loy: 70 }, def: { lv: 1, tr: 1, loy: 68 }, int: { lv: 1, tr: 2, loy: 72 }, frn: { lv: 1, tr: 3, loy: 66 } },
-      build: [], offers: [], heat: false, shares: { def: 25, edu: 25, hea: 25, inf: 25 }, corrupt: 22, black: 18,
+      build: [], offers: [], heat: false, shares: { def: 25, edu: 25, hea: 25, inf: 25 }, corrupt: 22, black: 18, arms: 1, morale: { inf: 70, arm: 70, air: 70, navy: 70 }, civil: false,
       water: 58, stock: { food: 45, fuel: 40 },
       fac: { youth: 55, army: 62, biz: 50, clergy: 48 },
       groups: [], black: 0,
@@ -422,14 +443,16 @@ window.G = (function () {
           S.res.industry = clamp(S.res.industry - 2, 0, 100);
           S.rel[iso] = clamp(rel(iso) - 40, -100, 100);
           note('انتصار عسكري على ' + nm, 'good');
-          lines.push('انتصار على ' + nm + ': الميزانية +' + gain + ' مليار، الجيش -8%، الشعبية +7');
+          var cw = casualties(0.06), cm = moraleHit(-6);
+          lines.push('انتصار على ' + nm + ': الميزانية +' + gain + ' مليار، الشعبية +7، خسائر ' + cw + ' وحدة، الروح ' + cm);
         } else {
           S.res.army = Math.max(40, S.res.army * 0.80);
           S.res.popularity = clamp(S.res.popularity - 13, 0, 100);
           S.res.budget -= 8;
           S.rel[iso] = clamp(rel(iso) - 30, -100, 100);
           note('هزيمة عسكرية أمام ' + nm, 'bad');
-          lines.push('هزيمة أمام ' + nm + ': الجيش -20%، الشعبية -13، الميزانية -8');
+          var cl = casualties(0.18), cm2 = moraleHit(-14);
+          lines.push('هزيمة أمام ' + nm + ': الجيش -20%، الشعبية -13، الميزانية -8، خسائر ' + cl + ' وحدة، الروح ' + cm2);
         }
         // العالم يتفاعل
         Object.keys(S.rel).forEach(function (k) {
@@ -532,6 +555,40 @@ window.G = (function () {
         S.loanRate = Math.min(0.03, (S.loanRate || 0.012) + 0.001);
         note('اقترضت ' + amt + ' مليار بفائدة ' + Math.round(S.loanRate * 1000) / 10 + '%', 'mid');
         return { ok: true, msg: 'اقترضت ' + amt + ' مليار — الدين ' + S.debt.toFixed(1) + ' وفائدته ارتفعت' };
+      }
+      case 'buyunit': {
+        var BUY = { inf: 11, arm: 22, air: 40, navy: 46 };
+        var bk = iso;
+        if (!BUY[bk]) return { ok: false, msg: '' };
+        if (S.res.budget < BUY[bk]) return { ok: false, msg: 'الميزانية لا تكفي (' + BUY[bk] + ' مليار)' };
+        S.res.budget -= BUY[bk];
+        S.mil[bk] = (S.mil[bk] || 0) + 1;
+        S.morale = S.morale || { inf: 70, arm: 70, air: 70, navy: 70 };
+        S.morale[bk] = clamp(S.morale[bk] + 4, 0, 100);
+        note('شراء وحدة من سوق السلاح', 'mid');
+        return { ok: true, msg: 'اشتريت وحدة — الشراء الفوري أغلى من التدريب لكنه لا يستهلك قوة بشرية' };
+      }
+      case 'arms-up': {
+        if (!spend(1)) return noOrders();
+        var lv = S.arms || 1;
+        if (lv >= 3) return { ok: false, msg: 'المصنع في أعلى مستوى' };
+        var cost = 14 + lv * 6;
+        if (S.res.budget < cost) return { ok: false, msg: 'الميزانية لا تكفي (' + cost + ' مليار)' };
+        S.res.budget -= cost;
+        S.arms = lv + 1;
+        note('ترقية مصنع الدفاع المحلي إلى المستوى ' + S.arms, 'good');
+        return { ok: true, msg: 'المصنع الآن المستوى ' + S.arms + ' — دخل شهري أعلى' };
+      }
+      case 'reconcile': {
+        if (!S.civil) return { ok: false, msg: 'لا حرب أهلية' };
+        if (!spend(1)) return noOrders();
+        if (S.res.budget < 20) return { ok: false, msg: 'الميزانية لا تكفي (20 مليار)' };
+        S.res.budget -= 20;
+        S.civil = false;
+        S.unrest = clamp(S.unrest - 28, 0, 100);
+        S.res.popularity = clamp(S.res.popularity + 6, 0, 100);
+        note('مصالحة وطنية: انتهت الحرب الأهلية', 'good');
+        return { ok: true, msg: 'المصالحة نجحت — السخط نزل 28 والشعبية +6' };
       }
       case 'anticorrupt': {
         if (!spend(1)) return noOrders();
@@ -780,6 +837,8 @@ window.G = (function () {
     if (S.corrupt == null) S.corrupt = 22;
     if (S.black == null) S.black = 18;
     income -= S.corrupt * 0.035;
+    income += (S.arms || 1) * 0.85;
+    if (S.civil) income *= 0.7;
     income += S.black * 0.022;
     var interest = S.debt * (S.loanRate || 0.012);
     expense += interest;
@@ -813,6 +872,20 @@ window.G = (function () {
     var uD = 0.5 + (S.res.food < 40 ? 1.2 : 0) + (S.res.energy < 40 ? 1.0 : 0) + wars * 0.7 +
       (S.taxRate === 2 ? 1.2 : 0) - (S.taxRate === 0 ? 0.8 : 0) - S.cab.int.lv * 0.55 -
       (S.res.popularity > 65 ? 0.5 : 0) - S.cab.int.lv * 0.25 * (S.cab.int.loy / 100) + rnd(-0.6, 0.6);
+    if (!S.morale) S.morale = { inf: 70, arm: 70, air: 70, navy: 70 };
+    var supOk = (S.supply.fuel + S.supply.ammo) / 2;
+    ['inf', 'arm', 'air', 'navy'].forEach(function (k) {
+      S.morale[k] = clamp(S.morale[k] + (supOk > 55 ? 1.2 : -2.4) - (S.civil ? 2 : 0), 0, 100);
+    });
+    if (!S.civil && S.res.popularity < 20 && S.unrest > 65 && Math.random() < 0.4) {
+      S.civil = true;
+      S.res.army = Math.max(40, S.res.army * 0.65);
+      S.unrest = 92;
+      S.res.popularity = clamp(S.res.popularity - 8, 0, 100);
+      note('حرب أهلية: الجيش انقسم والسخط بلغ 92', 'bad');
+      lines.push('حرب أهلية — الجيش -35%، السخط 92');
+    }
+    if (S.civil) S.unrest = clamp(S.unrest + 1.4, 0, 100);
     S.corrupt = clamp(S.corrupt + (S.min.taxes * 0.25) - (S.min.laws * 0.3) - 0.2 + rnd(-0.5, 0.5), 0, 100);
     S.black = clamp(S.black + (S.res.food < 45 ? 0.9 : 0.2) + (S.taxRate === 2 ? 0.8 : 0) - 0.15, 0, 100);
     S.unrest = clamp(S.unrest + uD, 0, 100);
