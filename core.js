@@ -304,7 +304,7 @@ window.G = (function () {
       ind: { unemp: 12, infl: 9, sec: 55, appr: 50 }, decs: [], media: { lvl: 0, spin: 0 }, courts: { lvl: 1 },
       tech: { pts: 0, done: [] }, infra: { roads: 1, power: 1, water: 1, net: 1 }, era: 0, rank: 0, rankTop: [], goals: [], endgame: null,
       set: { theme: 'night', size: 'm', sound: 0, haptics: 1, motion: 1, speed: 1, auto: 0 },
-      hist: [], log: [],
+      hist: [{ m: 1, y: 2027, b: Math.round(c.budget * 10) / 10, p: Math.round(c.pop * 10) / 10, pop: Math.round(c.popularity) }], log: [],
       news: [], reports: [], last: null
     };
     save();
