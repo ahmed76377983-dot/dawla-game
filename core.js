@@ -518,6 +518,31 @@ window.G = (function () {
         S.rel[iso] = clamp(rel(iso) + 9, -100, 100);
         note('افتتحت سفارة في ' + nm, 'good');
         return { ok: true, msg: 'تم افتتاح سفارة في ' + nm + ' — العلاقة +9' };
+      case 'buildline': {
+        var ln = null;
+        LINES.forEach(function (x) { if (x.id === iso) ln = x; });
+        if (!ln) return { ok: false, msg: 'لا يوجد خط بهذا الاسم' };
+        if (!S.lines) S.lines = [];
+        if (S.lines.indexOf(iso) >= 0) return { ok: false, msg: 'الخط قائم بالفعل' };
+        if (S.res.budget < ln.cost) return { ok: false, msg: 'الميزانية لا تكفي (' + ln.cost + ' مليار)' };
+        if (!spend(1)) return noOrders();
+        S.res.budget -= ln.cost;
+        S.lines.push(iso);
+        note('أنشأت ' + ln.n, 'good');
+        return { ok: true, msg: ln.n + ' — يعمل إن توفر ' + ln.d };
+      }
+      case 'bailout': {
+        if (!S.bailout) return { ok: false, msg: 'لا يوجد عرض إنقاذ' };
+        var bo = S.bailout;
+        S.res.budget += bo.amt;
+        S.res.popularity = clamp(S.res.popularity - bo.pop, 0, 100);
+        S.unrest = clamp(S.unrest + bo.unr, 0, 100);
+        S.rating = clamp(S.rating + 14, 0, 100);
+        S.austerity = 1;
+        S.bailout = null;
+        note('قبلت الإنقاذ المالي بشرط التقشف', 'mid');
+        return { ok: true, msg: 'الإنقاذ: +' + bo.amt + ' مليار مقابل شعبية -' + bo.pop + ' وتقشف' };
+      }
       case 'court': {
         var od = outletDef(iso);
         if (!od) return { ok: false, msg: 'لا توجد منصة بهذا الاسم' };
@@ -1258,6 +1283,78 @@ window.G = (function () {
   function noOrders() { return { ok: false, msg: 'لا توجد نقاط أوامر — أنهِ الشهر أولاً' }; }
 
   /* ------------------------------ نهاية الشهر ------------------------------ */
+  /* ================= 50: التصنيف الائتماني ================= */
+  var RATINGS = [
+    { n: 'AAA', min: 88 }, { n: 'AA', min: 78 }, { n: 'A', min: 68 }, { n: 'BBB', min: 56 },
+    { n: 'BB', min: 44 }, { n: 'B', min: 30 }, { n: 'CCC', min: 0 }
+  ];
+  function ratingName(v) {
+    for (var i = 0; i < RATINGS.length; i++) if (v >= RATINGS[i].min) return RATINGS[i].n;
+    return 'CCC';
+  }
+  function ratingTick(g6) {
+    if (S.rating == null) S.rating = 62;
+    var wars = Object.keys(S.d.war).length;
+    var load = S.debt / Math.max(20, S.debt + Math.abs(S.res.budget) + 20);
+    var d = (S.res.budget > 5 ? 0.9 : S.res.budget > 0 ? 0.2 : -1.4) - load * 7 - wars * 1.6
+      - (S.unrest > 60 ? 1.1 : 0) - (S.corrupt > 50 ? 0.6 : 0) + rnd(-0.9, 0.9);
+    S.rating = clamp(S.rating + d, 0, 100);
+    S.loanRate = Math.round((0.007 + (100 - S.rating) / 100 * 0.032) * 1000) / 1000;
+    g6.push('التصنيف ' + ratingName(S.rating) + ' (' + Math.round(S.rating) + ') • فائدة الدين ' +
+      (S.loanRate * 100).toFixed(1) + '٪ شهرياً');
+    if (S.rating < 33 && !S.bailout && Math.random() < 0.28) {
+      S.bailout = { amt: Math.round(Math.max(20, S.debt * 0.35)), pop: 8, unr: 6 };
+      note('عرض إنقاذ مالي من صندوق النقد', 'mid');
+      g6.push('صندوق النقد يعرض إنقاذاً بشرط تقشف');
+    }
+  }
+
+  /* ================= 51: السلاسل الصناعية ================= */
+  var LINES = [
+    { id: 'steel', n: 'مصنع الصلب', need: ['energy'], cost: 22, ind: 3, inc: 1.2, d: 'يحتاج كهرباء' },
+    { id: 'textile', n: 'مصنع النسيج', need: ['goods', 'energy'], cost: 16, ind: 2, inc: 0.8, d: 'يحتاج سلعاً وكهرباء' },
+    { id: 'food', n: 'مصنع التعبئة', need: ['food'], cost: 14, ind: 1.5, inc: 0.9, d: 'يحتاج غذاءً' },
+    { id: 'chips', n: 'مصنع الإلكترونيات', need: ['energy', 'goods'], cost: 30, ind: 4, inc: 1.8, d: 'يحتاج كهرباء وسلعاً' }
+  ];
+  function lineOK(l) {
+    for (var i = 0; i < l.need.length; i++) {
+      if (l.need[i] === 'energy' && S.res.energy < 35) return 'كهرباء';
+      if (l.need[i] === 'goods' && S.res.industry < 35) return 'سلع';
+      if (l.need[i] === 'food' && S.res.food < 35) return 'غذاء';
+    }
+    return null;
+  }
+  function linesTick(g6) {
+    if (!S.lines) S.lines = [];
+    var inc = 0, idle = [];
+    S.lines.forEach(function (id) {
+      var l = null;
+      LINES.forEach(function (x) { if (x.id === id) l = x; });
+      if (!l) return;
+      var miss = lineOK(l);
+      if (miss) { idle.push(l.n + ' (نقص ' + miss + ')'); return; }
+      inc += l.inc;
+      S.res.industry = clamp(S.res.industry + l.ind * 0.08, 0, 100);
+    });
+    if (inc) { S.res.budget += inc; g6.push('الخطوط الصناعية: +' + inc.toFixed(1) + ' مليار'); }
+    if (idle.length) g6.push('خطوط متوقفة: ' + idle.join(' • '));
+    return { inc: inc, idle: idle };
+  }
+
+  /* ================= 52: الهجرة ================= */
+  function migTick(g6) {
+    if (S.skill == null) S.skill = 50;
+    var push = (S.ind.unemp > 14 ? 1 : 0) + Object.keys(S.d.war).length * 1.5 + (S.unrest > 55 ? 1 : 0);
+    var pull = (S.res.popularity > 58 ? 1 : 0) + (S.res.industry > 55 ? 1 : 0) + (S.res.budget > 60 ? 0.6 : 0);
+    var net = pull - push + rnd(-0.4, 0.4);
+    var dp = Math.round(net * 0.16 * 10) / 10;
+    S.pop = Math.max(1, Math.round((S.pop + dp) * 10) / 10);
+    S.skill = clamp(S.skill + (net > 0 ? 0.8 : -0.6) * Math.min(2, Math.abs(net)), 0, 100);
+    if (net < -0.9) g6.push('هجرة للخارج: -' + Math.abs(dp) + ' مليون • المهارات تنزل');
+    else if (net > 0.9) g6.push('هجرة للداخل: +' + dp + ' مليون • المهارات ترتفع');
+    return { net: net, dp: dp };
+  }
+
   /* ================= 47: المنصات الإعلامية ================= */
   var OUTLETS = [
     { id: 'tv', n: 'التلفزيون الرسمي', aud: 'army', reach: 70, line: 'خط وطني حذر' },
@@ -1916,6 +2013,9 @@ window.G = (function () {
       }
     }
     try { mediaTick(g6); } catch (eM) {}
+    try { ratingTick(g6); } catch (eR) {}
+    try { linesTick(g6); } catch (eI) {}
+    try { migTick(g6); } catch (eMg) {}
     try { cabTick(g7); } catch (eB) {}
     /* مظاهرات */
     if (S.unrest > 55 && Math.random() < (S.unrest - 45) / 120) {
@@ -2093,6 +2193,6 @@ window.G = (function () {
     TEMPER: TEMPER, MAJORS: MAJORS, leaderOf: leaderOf, GOODS: D.GOODS,
     ORG_MEMBERS: ORG_MEMBERS, orgMembers: orgMembers, openVote: openVote, voteTally: voteTally, GDEM: GDEM,
     OUTLETS: OUTLETS, outlets: outlets, outletDef: outletDef, ANAME: ANAME, MNAME: MNAME,
-    PARTIES: PARTIES, parties: parties
+    PARTIES: PARTIES, parties: parties, RATINGS: RATINGS, ratingName: ratingName, LINES: LINES
   };
 })();
