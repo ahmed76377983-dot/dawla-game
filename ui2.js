@@ -1186,6 +1186,9 @@ window.UI = (function () {
       '<div class="box"><h4>الجيش</h4><div class="big">' + fmtK(S.res.army) + '</div><div class="s">قوة قتالية ' + Math.round(G.strength(G.state().me)) + '</div></div>' +
       '<div class="box"><h4>الشعبية</h4><div class="big">' + num(S.res.popularity) + '%</div><div class="s">السكان ' + S.pop.toFixed(1) + 'M</div></div>' +
       '<div class="box"><h4>المياه</h4><div class="big">' + num(S.water) + '</div><div class="s">نقصها يخفّض الصناعة</div></div>' +
+      '<div class="box"><h4>التصنيف الائتماني</h4><div class="big">' + G.ratingName(S.rating == null ? 62 : S.rating) + '</div>' +
+      '<div class="s">' + Math.round(S.rating == null ? 62 : S.rating) + ' من 100 • فائدة الدين ' +
+      ((S.loanRate || 0.012) * 100).toFixed(1) + '٪ شهرياً</div></div>' +
       '<div class="box"><h4>المخزون</h4><div class="big">' + num(S.stock.food) + '</div><div class="s">غذاء مخزن • وقود ' + num(S.stock.fuel) + ' • يتلف 3% شهرياً</div></div>' +
       '<div class="box"><h4>الاضطراب</h4><div class="big">' + Math.round(S.unrest) + '</div><div class="s">الوقود ' + Math.round(S.supply.fuel) + ' • الذخيرة ' + Math.round(S.supply.ammo) + '</div></div>' +
       '<div class="box"><h4>الدين العام</h4><div class="big">' + fmtB(S.debt) + '</div><div class="s">فوائد ' + (S.debt * 0.012).toFixed(1) + ' مليار شهرياً</div></div>' +
@@ -1309,7 +1312,8 @@ window.UI = (function () {
       '<div class="box"><h4>مجلس الوزراء</h4><div class="s">وزراء وصفات واضطراب.</div>' +
       '<div style="margin-top:8px;display:flex;gap:8px"><button class="b" data-panel="cabinet">افتح المجلس</button><button class="b" data-panel="council">مجلس المستشارين</button></div>' +
       '<div style="margin-top:8px;display:flex;gap:8px"><button class="b" data-panel="leaders">قادة العالم</button><button class="b" data-panel="contracts">عقود التجارة</button></div>' +
-      '<div style="margin-top:8px;display:flex;gap:8px"><button class="b" data-panel="blocvote">تصويت الكتل</button><button class="b" data-panel="election">الانتخابات</button></div></div>' +
+      '<div style="margin-top:8px;display:flex;gap:8px"><button class="b" data-panel="blocvote">تصويت الكتل</button><button class="b" data-panel="election">الانتخابات</button></div>' +
+      '<div style="margin-top:8px"><button class="b" data-panel="industry">السلاسل الصناعية</button></div></div>' +
       '<div class="box"><h4>الإنشاءات</h4><div class="s">مشاريع تأخذ شهوراً.</div>' +
       '<div style="margin-top:8px"><button class="b" data-panel="build">افتح الإنشاءات</button></div></div>' +
       '<div class="box"><h4>الواردات</h4><div class="s">عروض استيراد شهرية.</div>' +
@@ -1632,6 +1636,35 @@ window.UI = (function () {
       body += emptyBox('people', 'لم تُجرَ انتخابات بعد', 'تُجرى كل 48 شهراً. الشعبية والاضطراب والبطالة تحدد حصة كل حزب.');
     }
     sheet('الانتخابات', 'أحزاب ومقاعد وائتلافات', body);
+  };
+
+  /* ------------------------------- 51: السلاسل الصناعية ------------------------------- */
+  PANELS.industry = function () {
+    var S = G.state();
+    var built = S.lines || [];
+    var body = '<div class="hint">كل خط يحتاج مدخلاً. انقطع الكهرباء أو السلع، توقف الخط وخسرت إنتاجه.</div>';
+    G.LINES.forEach(function (l) {
+      var has = built.indexOf(l.id) >= 0;
+      var miss = null;
+      if (has) {
+        if (l.need.indexOf('energy') >= 0 && S.res.energy < 35) miss = 'كهرباء';
+        else if (l.need.indexOf('goods') >= 0 && S.res.industry < 35) miss = 'سلع';
+        else if (l.need.indexOf('food') >= 0 && S.res.food < 35) miss = 'غذاء';
+      }
+      var st = !has ? 'غير مبني' : miss ? 'متوقف — نقص ' + miss : 'يعمل';
+      var cls = !has ? 'ab' : miss ? 'no' : 'yes';
+      body += '<div class="vrow"><div><div class="nm">' + l.n + ' <span class="vs ' + cls + '">' + st + '</span></div>' +
+        '<div class="m">' + l.d + ' • صناعة +' + l.ind + ' • دخل +' + l.inc + ' مليار</div></div>' +
+        '<div class="sp">' + (has ? '<span class="m">قائم</span>' :
+          '<button class="b" data-a="buildline" data-iso="' + l.id + '">ابنِ (' + l.cost + 'B)</button>') + '</div></div>';
+    });
+    if (S.bailout) {
+      body += '<div class="box" style="margin-top:10px;border-color:rgba(156,59,34,.4)"><h4>عرض إنقاذ مالي</h4>' +
+        '<div class="s">صندوق النقد يعرض ' + S.bailout.amt + ' مليار مقابل تقشف: شعبية -' + S.bailout.pop +
+        ' واضطراب +' + S.bailout.unr + '.</div>' +
+        '<div style="margin-top:8px"><button class="b" data-a="bailout">اقبل الإنقاذ</button></div></div>';
+    }
+    sheet('الصناعة', 'سلاسل تحتاج مدخلات', body);
   };
 
   PANELS.nuke = function () {
@@ -2152,6 +2185,9 @@ window.UI = (function () {
         '</div></div>';
     });
     body += '</div>';
+    body += '<div class="box"><h4>الهجرة والمهارات</h4><div class="big">' + Math.round(S.skill == null ? 50 : S.skill) + '%</div>' +
+      '<div class="bar"><i class="gold" style="width:' + Math.round(S.skill == null ? 50 : S.skill) + '%"></i></div>' +
+      '<div class="s">الحرب والبطالة تدفعان الناس للخارج، والاقتصاد الجيد يجذبهم. من يهاجر يأخذ مهارته معه.</div></div>';
     body += '<div class="box"><h4>السوق السوداء</h4>' +
       '<div class="s">المستوى ' + S.black + ' من 2 • ' +
       (S.sanction ? 'تعوّض ' + (S.sanction * 0.3 * (1 + S.black * 0.5)).toFixed(1) + ' مليار شهرياً' : 'لا تعمل بدون عقوبات') + '</div>' +
