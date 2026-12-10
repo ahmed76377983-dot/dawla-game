@@ -1503,14 +1503,19 @@ window.G = (function () {
     var myScore = S.res.budget / 10 + S.res.industry + S.res.army / 25 + S.pop * 2 +
       S.tech.done.length * 6 + (S.era || 0) * 12;
     var rows8 = [];
-    Object.keys(S.rel).forEach(function (iso) {
+    var seen8 = {};
+    Object.keys(S.rel).concat(Object.keys(D.C || {})).forEach(function (iso) {
+      if (iso === S.me || seen8[iso]) return;
+      seen8[iso] = 1;
       var st = stats(iso);
+      if (!st) return;
       rows8.push({ i: iso, s: (st.budget || 0) / 10 + (st.industry || 0) + (st.army || 0) / 25 + (st.pop || 20) * 2 });
     });
     rows8.sort(function (a, b) { return b.s - a.s; });
     var rk = 1;
     rows8.forEach(function (r) { if (r.s > myScore) rk++; });
     S.rank = rk;
+    S.rankN = rows8.length + 1;
     S.rankTop = rows8.slice(0, 7).map(function (r) { return { i: r.i, s: Math.round(r.s) }; });
     g8.push('الترتيب العالمي #' + rk + ' • ' + ERAS[S.era || 0].n + ' • تقنيات ' + S.tech.done.length + '/' + TECHS.length +
       ' • نقاط بحث ' + Math.round(S.tech.pts));
