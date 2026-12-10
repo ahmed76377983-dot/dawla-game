@@ -46,8 +46,14 @@ window.UI = (function () {
   ];
 
   function grp(v) { return String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
-  function fmtB(n) { if (n >= 1000) return (n / 1000).toFixed(2).replace(/\.?0+$/, '') + 'T'; return (Math.abs(n) >= 100 ? grp(Math.round(n)) : n.toFixed(1).replace(/\.0$/, '')) + 'B'; }
-  function fmtK(n) { if (n >= 1000) return (n / 1000).toFixed(2).replace(/\.?0+$/, '') + 'M'; return grp(Math.round(n)) + 'k'; }
+  function fmtB(n) {
+    if (n >= 1000) { var t = Math.round(n / 100) / 10; return (t % 1 ? t.toFixed(1).replace(/\.0$/, '') : t) + ' تريليون'; }
+    return grp(Math.round(n)) + ' مليار';
+  }
+  function fmtK(n) {
+    if (n >= 1000) { var m = Math.round(n / 100) / 10; return (m % 1 ? m.toFixed(1).replace(/\.0$/, '') : m) + ' مليون'; }
+    return grp(Math.round(n)) + ' ألف';
+  }
   function num(n) { return grp(Math.round(n)); }
   function monthName(m) { return D.MONTHS[(m - 1) % 12]; }
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
@@ -769,8 +775,28 @@ window.UI = (function () {
     frameHome(Math.max(620, Math.round(1920 * window.innerHeight / window.innerWidth)));
     if (window.requestAnimationFrame) requestAnimationFrame(function () { scaleLabels(mz.k); });
   }
+  var hchip = null;
+  function ensureChip() {
+    if (hchip && hchip.parentNode) return hchip;
+    hchip = document.createElement('div');
+    hchip.id = 'hchip';
+    document.getElementById('stage').appendChild(hchip);
+    return hchip;
+  }
   function buildMap() {
     renderMapSvg();
+    svgEl.addEventListener('mousemove', function (e) {
+      var p = e.target.closest ? e.target.closest('path.c') : null;
+      var ch = ensureChip();
+      if (!p || dragMoved) { ch.style.opacity = '0'; return; }
+      var iso = p.getAttribute('data-iso');
+      if (ch.__iso !== iso) { ch.textContent = G.nameOf(iso); ch.__iso = iso; }
+      var r = stage.getBoundingClientRect();
+      ch.style.left = ((e.clientX - r.left) / scale) + 'px';
+      ch.style.top = ((e.clientY - r.top) / scale) + 'px';
+      ch.style.opacity = '1';
+    });
+    svgEl.addEventListener('mouseleave', function () { if (hchip) hchip.style.opacity = '0'; });
     svgEl.addEventListener('click', function (e) {
       if (dragMoved) { dragMoved = false; return; }
       var p = e.target.closest('path.c');
