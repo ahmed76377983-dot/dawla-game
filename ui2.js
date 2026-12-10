@@ -1058,7 +1058,13 @@ window.UI = (function () {
 
   PANELS.trade = function () {
     var S = G.state();
-    var body = '<div class="hint">الأسعار تتغيّر كل شهر. الشراء والبيع لا يكلّفان نقاط أوامر.</div>';
+    var rt = Math.round(G.curRate());
+    var body = '<div class="box"><h4>العملة: ' + rt + ' من ١٠٠</h4>' +
+      '<div class="s">' + (rt >= 95 ? 'قوية: الواردات أرخص والصادرات أغلى.' : (rt >= 75 ? 'متوسطة: ضغط بسيط على الأسعار.' : 'ضعيفة: الصادرات تنشط والتضخم يرتفع.')) +
+      ' التضخم الحالي ' + Math.round(S.ind.infl) + '%.</div>' +
+      (rt > 55 ? '<div style="margin-top:8px"><button class="b" data-a="devalue">خفض العملة (+6 مليار)</button></div>' : '<div class="s">لا مجال لمزيد من الخفض</div>') +
+      '</div>';
+    body += '<div class="hint">الأسعار تتغيّر كل شهر. الشراء والبيع لا يكلّفان نقاط أوامر.</div>';
     body += '<div class="grid3">';
     D.GOODS.forEach(function (g) {
       var price = S.prices[g.id];
@@ -1236,7 +1242,12 @@ window.UI = (function () {
 
   PANELS.embargo = function () {
     var S = G.state();
-    var body = '<div class="hint">الحظر يضرّ اقتصاد الخصم لكنه يكلّفك 1.6 مليار من الدخل كل شهر ويسقط العلاقة 22.</div>';
+    var tS = G.sancTier();
+    var body = '<div class="box"><h4>العقوبات عليك: ' + G.SANCN[tS] + '</h4>' +
+      '<div class="s">' + (tS ? 'خصم شهري من الميزانية وضغط على الأسعار. كل خطوة امتثال تخفض درجة وتكلف شعبية.' : 'لا عقوبات مفروضة عليك الآن.') + '</div>' +
+      (tS ? '<div style="margin-top:8px"><button class="b" data-a="comply">خطوة امتثال (شعبية -3)</button></div>' : '') +
+      '</div>';
+    body += '<div class="hint">الحظر يضرّ اقتصاد الخصم لكنه يكلّفك 1.6 مليار من الدخل كل شهر ويسقط العلاقة 22.</div>';
     var list = ['IL', 'IR', 'TR', 'SY', 'LY', 'ET', 'SD', 'SA', 'DZ', 'GR', 'PK', 'RU', 'US', 'CN', 'DE', 'FR', 'GB', 'IN', 'NG', 'BR'];
     list.forEach(function (iso) {
       if (iso === G.state().me) return;
