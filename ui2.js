@@ -813,17 +813,19 @@ window.UI = (function () {
     var approx = iso !== S.me && !file && S.spy && S.spy.level >= 3;
     function hid(v, fmt) {
       if (iso === S.me || file) return fmt(v);
-      if (approx) return '~' + fmt(Math.round(v / 10) * 10);
-      return '؟';
+      return '~' + fmt(est0(v));
+    }
+    function est0(v) {
+      return v >= 100 ? Math.round(v / 5) * 5 : Math.max(1, Math.round(v / 10) * 10);
     }
     var CAPS = { pop: 320, army: 1600, budget: 600, debt: 600, food: 100, energy: 100, industry: 100 };
     var known = (iso === S.me || !!file);
     function bar(key, label, val, fmt) {
       var cap = CAPS[key] || 100;
-      var pct = known ? Math.max(3, Math.min(100, (Math.abs(val) / cap) * 100)) : 0;
+      var pct = Math.max(4, Math.min(100, (Math.abs(val) / cap) * 100));
       return '<div class="cst"><span class="k">' + label + '</span>' +
         '<span class="tr"><i class="' + (known ? '' : 'dim') + '" style="width:' + pct.toFixed(1) + '%"></i></span>' +
-        '<b class="v">' + hid(val, fmt) + '</b></div>';
+        '<b class="v' + (known ? '' : ' est') + '">' + hid(val, fmt) + '</b></div>';
     }
     h += '<div class="cstats">' +
       bar('pop', 'السكان', c.pop, function (v) { return v >= 100 ? Math.round(v) + 'M' : v.toFixed(1) + 'M'; }) +
@@ -835,7 +837,9 @@ window.UI = (function () {
       bar('industry', 'الصناعة', c.industry, num) +
       '</div>';
     if (iso !== S.me && !file) {
-      h += '<div class="note">' + (approx ? 'أرقام تقريبية من شبكة التجسس.' : 'الأرقام مخفية — أرسل عملية تجسس لكشفها.') + '</div>';
+      h += '<div class="note est">' + (approx
+        ? '~ تقديرات مؤكدة من شبكة التجسس. الأرقام الدقيقة بعد تجسس مباشر.'
+        : '~ تقديرات من أجهزة المخابرات. أرسل عملية تجسس للأرقام الدقيقة.') + '</div>';
     }
     h += '<div class="rel"><div class="lb"><span>العلاقة مع مصر</span><span>' + num(r) + '</span></div>' +
       '<div class="bar"><i class="' + (r < 35 ? 'bad' : '') + '" style="width:' + Math.abs(r) + '%"></i></div></div>';
@@ -853,7 +857,7 @@ window.UI = (function () {
         '<button data-a="pact" data-iso="' + iso + '"' + (S.d.pact[iso] ? ' disabled' : '') + '>' + (S.d.pact[iso] ? 'ميثاق ✓' : 'ميثاق 5B') + '</button>' +
         '<button data-a="alliance" data-iso="' + iso + '"' + (S.d.ally[iso] ? ' disabled' : '') + '>' + (S.d.ally[iso] ? 'تحالف ✓' : 'تحالف 10B') + '</button>' +
         '<button data-a="embargo" data-iso="' + iso + '">' + (S.d.embargo[iso] ? 'رفع الحظر' : 'حظر') + '</button>' +
-        '<button class="danger" data-a="war" data-iso="' + iso + '">' + (S.d.war[iso] ? 'وقف النار' : 'حرب') + '</button>' +
+        '<button class="danger" data-a="' + (S.d.war[iso] ? 'peace' : 'war') + '" data-iso="' + iso + '">' + (S.d.war[iso] ? 'وقف النار' : 'حرب') + '</button>' +
         '<button data-a="aid" data-iso="' + iso + '">طلب مساعدة</button>' +
         '</div>';
     }
@@ -972,9 +976,7 @@ window.UI = (function () {
         '<div class="bar"><i class="' + (p < 45 ? 'bad' : 'gold') + '" style="width:' + p + '%"></i></div>' +
         '<div class="sp">' + (ongoing
           ? '<span class="tag bad">حرب</span><button class="b" data-a="peace" data-iso="' + iso + '">وقف النار</button>'
-          : (pendingWar === iso
-            ? '<button class="b danger" data-a="war" data-iso="' + iso + '" data-ok="1">تأكيد الحرب</button><button class="b ghost" data-a="cancelwar">إلغاء</button>'
-            : '<button class="b danger" data-a="askwar" data-iso="' + iso + '">أعلن الحرب</button>')) +
+          : '<button class="b danger" data-a="war" data-iso="' + iso + '">أعلن الحرب</button>') +
         '</div></div>';
     });
     sheet('الحرب', 'قارن القوة قبل أن تتحرك', body);
@@ -1047,7 +1049,8 @@ window.UI = (function () {
         '<div class="d">' + r.event.h + ' — ' + r.event.d + '</div>' +
         '<div class="deltas">' + r.lines.map(function (l) {
           return '<span class="' + l.tone + '">' + l.t + ' ' + l.v + '</span>';
-        }).join('') + '</div></div>';
+        }).join('') + '</div>' +
+        (r.advisor ? '<div class="ad-sm">' + ADVISOR.name + ': ' + r.advisor + '</div>' : '') + '</div>';
     });
     sheet('التقارير', 'ما حدث في الدولة شهراً بشهر', body);
   };
@@ -1758,6 +1761,26 @@ window.UI = (function () {
   function rerender() { if (curPanel && PANELS[curPanel]) PANELS[curPanel](); }
 
   /* ------------------------------- نهاية الشهر ------------------------------- */
+  var ADVISOR = { name: 'كمال الشريف', role: 'مستشار الرئاسة' };
+  function advisorLine() {
+    var S = G.state();
+    var wars = Object.keys(S.d.war).length, emb = Object.keys(S.d.embargo).length;
+    if (S.res.budget < 6) return 'الخزينة على آخر نفس. ارفع الضرائب أو أوقف حرباً قبل أن نستدين بفائدة تفوق ما ننتجه.';
+    if (S.unrest > 55) return 'الشارع محتقن. الشعب يحتمل الحرب والغلاء، لكنه لا يحتمل الاثنين معاً.';
+    if (wars > 1) return 'حربان في وقت واحد تفوق طاقتنا. اختر واحدة وأنهِ الأخرى بوقف نار.';
+    if (wars === 1) return 'الحرب تسحب من ميزانيتنا كل شهر. حدّد هدفاً واخرج، لا تدعها تصبح عادة.';
+    if (emb > 2) return 'كل حظر يخصم من دخلنا التجاري. ثلاثة حظور في وقت واحد تكلّفنا أكثر مما تؤذي خصومنا.';
+    if (S.debt > 140) return 'الدين أكبر من أن يتحمله اقتصادنا. سدّد قبل أن يصبح السداد هو الميزانية.';
+    if (S.res.popularity < 40) return 'الشعبية تهبط. مشروع واحد يلمسه الناس (صحة أو تعليم) سيرفعها أكثر من خطبة.';
+    if (S.res.food < 45) return 'مخزون الغذاء ضعيف. أي أزمة ستظهر على المائدة قبل أن تظهر في الأرقام.';
+    if (S.res.industry < 40) return 'الصناعة هي العمود الفقري. استثمر في البنية قبل أن تستثمر في الجيش.';
+    return 'الوضع مستقر. هذه أفضل فرصة لبناء شيء يبقى بعدنا: صناعة، تعليم، أو يد تمتد لجار.';
+  }
+  function advisorBox(line) {
+    return '<div class="adv"><span class="av">' + ADVISOR.name.charAt(0) + '</span>' +
+      '<div><div class="ah">' + ADVISOR.name + '<em>' + ADVISOR.role + '</em></div>' +
+      '<div class="ad">' + line + '</div></div></div>';
+  }
   function doEndMonth() {
     var rep = G.endMonth();
     if (window.__sfx) window.__sfx('month');
@@ -1767,6 +1790,8 @@ window.UI = (function () {
       '<button class="cls" data-close="sheet">×</button></div><div class="bd">';
     h += '<div class="evt" style="display:flex;gap:10px;align-items:flex-start">' + evtIcon(rep.event.tone) +
       '<div><div class="h">' + rep.event.h + '</div><div class="d">' + rep.event.d + '</div></div></div>';
+    try { rep.advisor = advisorLine(); } catch (e) {}
+    if (rep.advisor) h += advisorBox(rep.advisor);
     h += '<div class="grid3">';
     rep.lines.forEach(function (l) {
       h += '<div class="box"><h4>' + l.t + '</h4><div class="big ' + l.tone + '">' + l.v + '</div>' +
@@ -2063,21 +2088,72 @@ document.addEventListener('DOMContentLoaded', function () { window.UI.init(); })
     w.addEventListener('click', function (e) { if (e.target === w) close(); });
     return w;
   }
+  /* ---------- تأكيد القرارات التي لا رجعة فيها ---------- */
+  function consequence(a, iso) {
+    var S = window.G.state(), nm = iso ? window.G.nameOf(iso) : '', me = window.G.strength(S.me);
+    if (a === 'war') {
+      var th = window.G.strength(iso) * 1.22;
+      var p = Math.round(me / (me + th) * 100);
+      return { t: 'إعلان حرب على ' + nm, iso: iso, ok: 'أعلن الحرب على ' + nm, cost: 2, lines: [
+        'فرص النصر ' + p + '% حسب جيشك وصناعتك وشعبيتك.',
+        'الانتصار: ميزانية أعلى و7 شعبية. الهزيمة: الجيش -20% والشعبية -13.',
+        'الحرب تفتح جبهة تستهلك من ميزانيتك كل شهر حتى تنتهي.'
+      ] };
+    }
+    if (a === 'peace') return { t: 'وقف النار مع ' + nm, iso: iso, ok: 'أوقف النار', cost: 1, lines: [
+      'تنتهي الحرب ويُرفع الحصار عن ميزانيتك الشهرية.',
+      'الشعبية -2، والعلاقة تتحسن 10 نقاط فقط.'
+    ] };
+    if (a === 'embargo') return { t: 'حظر تجاري على ' + nm, iso: iso, ok: 'افرض الحظر', cost: 1, lines: [
+      'العلاقة -22 نقطة، والشعبية +2.',
+      'كل حظر قائم يخصم من دخلك التجاري كل شهر.'
+    ] };
+    if (a === 'nuke') return { t: 'إكمال الردع النووي', iso: null, ok: 'أكمل البرنامج', cost: 1, lines: [
+      'البرنامج يُكشف للعالم فوراً ويصبح معروفاً.',
+      'عقوبات دولية تبدأ الشهر التالي.',
+      'لا تفكيك بعد الإعلان: هذه آخر مرحلة ولا رجوع عنها.'
+    ] };
+    if (a === 'newgame') return { t: 'لعبة جديدة', iso: null, ok: 'امسح وابدأ من جديد', cost: 0, lines: [
+      'كل تقدمك في هذه الدولة يُمسح نهائياً.'
+    ] };
+    return null;
+  }
+  function askSheet(c, onYes) {
+    var S = window.G.state();
+    var w = document.createElement('div');
+    w.className = 'cfm';
+    var body = c.lines.map(function (l) { return '<div class="cfm-li">' + l + '</div>'; }).join('');
+    body += '<div class="cfm-cost">' + (c.cost
+      ? 'التكلفة: ' + c.cost + ' من نقاط الأوامر • المتاح ' + S.orders + ' من ' + S.maxOrders
+      : 'لا تكلّف نقاط أوامر') + '</div>';
+    body += '<div class="cfm-warn">قرار لا رجعة فيه بعد التأكيد</div>';
+    w.innerHTML = '<div class="cfm-in">' +
+      '<div class="cfm-hd">' + (c.iso ? '<img class="cfm-fl" src="' + window.G.flag(c.iso) + '">' : '') + c.t + '</div>' +
+      '<div class="cfm-bd">' + body + '</div>' +
+      '<div class="cfm-ft"><button class="b danger ok">' + c.ok + '</button>' +
+      '<button class="b ghost no">تراجع</button></div></div>';
+    document.getElementById('stage').appendChild(w);
+    function close() { if (w.parentNode) w.parentNode.removeChild(w); }
+    w.querySelector('.ok').addEventListener('click', function () { close(); onYes(); });
+    w.querySelector('.no').addEventListener('click', close);
+    w.addEventListener('click', function (e) { if (e.target === w) close(); });
+    return w;
+  }
   ready(function () {
-    var NAMES = { war: 'اعلان حرب', embargo: 'حظر تجاري', newgame: 'لعبة جديدة' };
     document.addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('[data-a]') : null;
       if (!b || b.getAttribute('data-ok') === '1') return;
       var a = b.getAttribute('data-a');
-      if (a !== 'war' && a !== 'embargo' && a !== 'newgame') return;
-      var S = window.G.state();
-      if (a === 'war' && S.d.war[b.getAttribute('data-iso')]) return;
-      if (a === 'embargo' && S.d.embargo[b.getAttribute('data-iso')]) return;
+      if (a !== 'war' && a !== 'peace' && a !== 'embargo' && a !== 'nuke' && a !== 'newgame') return;
+      var S = window.G.state(), iso = b.getAttribute('data-iso');
+      if (a === 'war' && S.d.war[iso]) return;
+      if (a === 'peace' && !S.d.war[iso]) return;
+      if (a === 'embargo' && S.d.embargo[iso]) return;
+      if (a === 'nuke' && !(S.nuke && S.nuke.stage === 2)) return;
+      var c = consequence(a, iso);
+      if (!c) return;
       e.preventDefault(); e.stopPropagation();
-      var iso = b.getAttribute('data-iso');
-      var nm = iso ? window.G.nameOf(iso) : '';
-      cream(NAMES[a] || 'تأكيد', nm ? ('هل تريد ' + NAMES[a] + ' مع ' + nm + '؟') : 'هل أنت متأكد؟',
-        'تأكيد', 'رفض', function () { b.setAttribute('data-ok', '1'); b.click(); });
+      askSheet(c, function () { b.setAttribute('data-ok', '1'); b.click(); b.removeAttribute('data-ok'); });
     }, true);
 
     var HOLD = 520, timer = null;
