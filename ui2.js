@@ -1307,7 +1307,8 @@ window.UI = (function () {
       '<div class="box"><h4>البرنامج النووي</h4><div class="s">مفاعل وتجربة وردع.</div>' +
       '<div style="margin-top:8px"><button class="b" data-panel="nuke">افتح البرنامج</button></div></div>' +
       '<div class="box"><h4>مجلس الوزراء</h4><div class="s">وزراء وصفات واضطراب.</div>' +
-      '<div style="margin-top:8px;display:flex;gap:8px"><button class="b" data-panel="cabinet">افتح المجلس</button><button class="b" data-panel="council">مجلس المستشارين</button></div></div>' +
+      '<div style="margin-top:8px;display:flex;gap:8px"><button class="b" data-panel="cabinet">افتح المجلس</button><button class="b" data-panel="council">مجلس المستشارين</button></div>' +
+      '<div style="margin-top:8px;display:flex;gap:8px"><button class="b" data-panel="leaders">قادة العالم</button><button class="b" data-panel="contracts">عقود التجارة</button></div></div>' +
       '<div class="box"><h4>الإنشاءات</h4><div class="s">مشاريع تأخذ شهوراً.</div>' +
       '<div style="margin-top:8px"><button class="b" data-panel="build">افتح الإنشاءات</button></div></div>' +
       '<div class="box"><h4>الواردات</h4><div class="s">عروض استيراد شهرية.</div>' +
@@ -1488,6 +1489,69 @@ window.UI = (function () {
   PANELS.dossier = function () {
     var iso = dosIso || 'SA';
     sheet('ملف ' + G.nameOf(iso), 'ما نعرفه عنهم، وما لم نعرفه بعد', dossierBody(iso));
+  };
+  /* ------------------------------- 42: قادة العالم ------------------------------- */
+  function moodBar(v) {
+    var p = Math.round((v + 100) / 2);
+    return '<div class="mood"><i style="width:' + p + '%"></i></div>';
+  }
+  function memLine(L) {
+    var t = [];
+    if (L.mem.war) t.push('يتذكر الحرب');
+    if (L.mem.aid) t.push('يتذكر مساعدتك');
+    if (L.mem.emb) t.push('يتذكر الحظر');
+    if (L.mem.snub) t.push('يتذكر الرفض');
+    return t.length ? t.join(' • ') : 'لا شيء في ذاكرته بعد';
+  }
+  PANELS.leaders = function () {
+    var S = G.state();
+    var list = G.MAJORS.filter(function (i) { return i !== S.me; });
+    list.sort(function (a, b) { return Math.abs(G.rel(b)) - Math.abs(G.rel(a)); });
+    var body = '<div class="hint">لكل دولة رئيس بطبع ومزاج وذاكرة. يتصرف كل بضعة أشهر، ولا ينسى ما فعلته به.</div>';
+    list.slice(0, 14).forEach(function (iso) {
+      var L = G.leaderOf(iso), T = G.TEMPER[L.t], r = Math.round(G.rel(iso));
+      body += '<div class="ldr"><img class="fg" src="' + G.flag(iso) + '">' +
+        '<div class="lb"><div class="ln">' + L.n + '<em>' + G.nameOf(iso) + '</em>' +
+        '<span class="lt t' + L.t + '">' + T.n + '</span></div>' +
+        '<div class="lm">' + T.d + ' • العلاقة ' + (r >= 0 ? '+' : '') + r + '</div>' +
+        '<div class="lm2">' + memLine(L) + '</div>' +
+        (L.act ? '<div class="la">' + L.act + '</div>' : '') + '</div>' +
+        moodBar(L.mood || 0) + '</div>';
+    });
+    sheet('قادة العالم', 'من يحكم، وكيف يفكر', body);
+  };
+
+  /* ------------------------------- 44: عقود التجارة ------------------------------- */
+  PANELS.contracts = function () {
+    var S = G.state();
+    var body = '<div class="hint">كل عقد يسلّم كمية شهرياً مقابل مبلغ. إن نفدت السلعة تدفع غرامة وتخسر ثقة.</div>';
+    var cs = S.ctr || [];
+    if (!cs.length) body += emptyBox('trade', 'لا عقود قائمة', 'وقّع عقداً من العروض أدناه، وستُسلّم كل شهر تلقائياً.');
+    else {
+      body += '<div class="box"><h4>عقود قائمة</h4>';
+      cs.forEach(function (c) {
+        var g = null; (G.GOODS || []).forEach(function (x) { if (x.id === c.g) g = x; });
+        var gn = g ? g.name : c.g;
+        body += '<div class="row"><div><div class="nm">' + gn + ' — ' + G.nameOf(c.iso) + '</div>' +
+          '<div class="m">' + c.q + ' وحدة شهرياً • متبقي ' + c.left + ' شهر • غرامة الفسخ ' + (c.pen * 2) + ' مليار</div></div>' +
+          '<div class="sp"><button class="b ghost" data-a="breakctr" data-iso="' + c.id + '">افسخ</button></div></div>';
+      });
+      body += '</div>';
+    }
+    var ofs = S.ctrOffers || [];
+    if (ofs.length) {
+      body += '<div class="box"><h4>عروض هذا الشهر</h4>';
+      ofs.forEach(function (o) {
+        body += '<div class="row"><img class="fg" src="' + G.flag(o.iso) + '">' +
+          '<div><div class="nm">' + o.gn + ' من ' + G.nameOf(o.iso) + '</div>' +
+          '<div class="m">' + o.q + ' وحدة شهرياً • ' + o.months + ' شهر • غرامة ' + o.pen + ' مليار</div></div>' +
+          '<div class="sp"><button class="b" data-a="signctr" data-iso="' + o.iso + '">وقّع (نقطة أمر)</button></div></div>';
+      });
+      body += '</div>';
+    } else {
+      body += emptyBox('trade', 'لا عروض جديدة', 'تظهر عروض جديدة كل شهر من الدول التي تثق بك.');
+    }
+    sheet('عقود التجارة', 'كمية، سعر، والتزام شهري', body);
   };
   PANELS.nuke = function () {
     var S = G.state();
@@ -2196,6 +2260,16 @@ window.UI = (function () {
     try { rep.advisor = advisorLine(); } catch (e) {}
     if (rep.advisor) h += advisorBox(rep.advisor);
     try { h += councilBox(); } catch (e1) {}
+    try {
+      if (rep.leaders && rep.leaders.length) {
+        h += '<div class="box"><h4>قادة العالم هذا الشهر</h4><div class="s">' +
+          rep.leaders.map(function (a) { return a.line; }).join('<br>') + '</div></div>';
+      }
+      if (rep.ctr && rep.ctr.length) {
+        h += '<div class="box"><h4>عقود التجارة</h4><div class="s">' +
+          rep.ctr.map(function (c) { return c.t + ': ' + c.v + ' (' + c.r + ')'; }).join('<br>') + '</div></div>';
+      }
+    } catch (e2) {}
     h += '<div class="grid3">';
     rep.lines.forEach(function (l) {
       h += '<div class="box"><h4>' + l.t + '</h4><div class="big ' + l.tone + '">' + l.v + '</div>' +
