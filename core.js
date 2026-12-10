@@ -302,6 +302,7 @@ window.G = (function () {
       opp: { name: OPPNAMES[0], power: 22, tr: 0 },
       ach: [], elec: { at: 48, won: 0, last: null }, crisis: null, calm: 0,
       ind: { unemp: 12, infl: 9, sec: 55, appr: 50 }, decs: [], media: { lvl: 0, spin: 0 }, courts: { lvl: 1 },
+      tech: { pts: 0, done: [] }, infra: { roads: 1, power: 1, water: 1, net: 1 }, era: 0, rank: 0, rankTop: [], goals: [], endgame: null,
       news: [], reports: [], last: null
     };
     save();
@@ -353,6 +354,12 @@ window.G = (function () {
       if (!S.decs) S.decs = [];
       if (!S.media) S.media = { lvl: 0, spin: 0 };
       if (!S.courts) S.courts = { lvl: 1 };
+      if (!S.tech) S.tech = { pts: 0, done: [] };
+      if (!S.infra) S.infra = { roads: 1, power: 1, water: 1, net: 1 };
+      if (S.era == null) S.era = 0;
+      if (!S.rankTop) S.rankTop = [];
+      if (!S.goals) S.goals = [];
+      if (S.endgame === undefined) S.endgame = null;
       Object.keys(S.cab).forEach(function (kk) { if (!S.cab[kk].nm) S.cab[kk].nm = pick(MINNAMES); });
       if (!S.min) S.min = { trade: 1, production: 1, taxes: 1, bank: 1, laws: 1, edu: 1, infra: 1, science: 1 };
       if (!S.rel) S.rel = {};
@@ -459,6 +466,35 @@ window.G = (function () {
       else if (S.res[k] != null) S.res[k] = clamp(S.res[k] + v, 0, 100);
     });
   }
+
+  /* ===== batch 8: شجرة بحث، بنية تحتية، عصور، ترتيب عالمي، أهداف ===== */
+  var TECHS = [
+    { id: 'agri', n: 'الزراعة الذكية', c: 60, pre: [], d: '+0.3 غذاء شهرياً' },
+    { id: 'solar', n: 'الطاقة الشمسية', c: 70, pre: [], d: '+0.3 طاقة شهرياً' },
+    { id: 'cyber', n: 'الأمن السيبراني', c: 90, pre: [], d: '+6 أمن' },
+    { id: 'auto', n: 'التصنيع الآلي', c: 120, pre: ['solar'], d: '+0.4 صناعة و+0.5 مليار شهرياً' },
+    { id: 'pharma', n: 'صناعة الدواء', c: 110, pre: ['agri'], d: '+0.3 شعبية شهرياً' },
+    { id: 'missile', n: 'صواريخ دقيقة', c: 150, pre: ['auto'], d: '+8% قوة الجيش' },
+    { id: 'ai', n: 'الذكاء الاصطناعي', c: 200, pre: ['cyber', 'auto'], d: '+1 مليار و+0.3 صناعة شهرياً' },
+    { id: 'space', n: 'برنامج فضائي', c: 260, pre: ['ai'], d: '+4 شعبية وهيبة عالمية' }
+  ];
+  var INFRA = {
+    roads: { n: 'الطرق', d: '+0.25 صناعة شهرياً لكل مستوى', c: [14, 26, 40, 56] },
+    power: { n: 'الكهرباء', d: '+0.3 طاقة شهرياً لكل مستوى', c: [16, 28, 42, 58] },
+    water: { n: 'المياه', d: '+4 مياه فوراً لكل مستوى', c: [12, 24, 36, 52] },
+    net: { n: 'الاتصالات', d: '+0.2 مليار دخل شهرياً لكل مستوى', c: [18, 30, 44, 60] }
+  };
+  var ERAS = [
+    { n: 'دولة ناشئة', d: 0 }, { n: 'دولة صناعية', d: 60 }, { n: 'قوة إقليمية', d: 110 },
+    { n: 'قوة عالمية', d: 180 }, { n: 'قوة عظمى', d: 260 }
+  ];
+  var GOALS = [
+    { id: 'econ', n: 'اقتصاد كبير', d: 'الميزانية 400 مليار', f: function () { return S.res.budget >= 400; } },
+    { id: 'mil', n: 'جيش كبير', d: 'الجيش 400 ألفاً', f: function () { return S.res.army >= 400; } },
+    { id: 'tech', n: 'دولة تقنية', d: 'خمس تقنيات مكتملة', f: function () { return S.tech.done.length >= 5; } },
+    { id: 'diplo', n: 'تحالفات', d: 'خمسة تحالفات', f: function () { return Object.keys(S.d.ally).filter(function (k) { return S.d.ally[k]; }).length >= 5; } },
+    { id: 'era', n: 'قوة عالمية', d: 'الوصول إلى العصر الرابع', f: function () { return (S.era || 0) >= 3; } }
+  ];
 
   function act(a, iso) {
     var r = { ok: false, msg: '' };
@@ -944,6 +980,38 @@ window.G = (function () {
         note('إصلاح قضائي — المستوى ' + S.courts.lvl, 'good');
         return { ok: true, msg: 'القضاء المستوى ' + S.courts.lvl + ' — الفساد يتراجع كل شهر' };
       }
+      case 'research': {
+        var tt = null;
+        TECHS.forEach(function (x) { if (x.id === iso) tt = x; });
+        if (!tt) return { ok: false, msg: '' };
+        if (S.tech.done.indexOf(tt.id) >= 0) return { ok: false, msg: 'التقنية مكتملة' };
+        var okPre = true;
+        tt.pre.forEach(function (p) { if (S.tech.done.indexOf(p) < 0) okPre = false; });
+        if (!okPre) return { ok: false, msg: 'تحتاج تقنية سابقة أولاً' };
+        if (S.tech.pts < tt.c) return { ok: false, msg: 'نقاط البحث لا تكفي (' + tt.c + ')' };
+        S.tech.pts = Math.round((S.tech.pts - tt.c) * 10) / 10;
+        S.tech.done.push(tt.id);
+        if (tt.id === 'cyber') applyFx({ sec: 6 });
+        if (tt.id === 'space') applyFx({ pop: 4 });
+        note('بحث مكتمل: ' + tt.n, 'good');
+        return { ok: true, msg: tt.n + ' — ' + tt.d };
+      }
+      case 'infraup': {
+        var ik = iso, ip = INFRA[ik];
+        if (!ip) return { ok: false, msg: '' };
+        var ilv = S.infra[ik] || 1;
+        if (ilv >= 5) return { ok: false, msg: 'وصلت أقصى مستوى' };
+        var ic = ip.c[ilv - 1];
+        if (S.res.budget < ic) return { ok: false, msg: 'الميزانية لا تكفي (' + ic + ' مليار)' };
+        if (!spend(1)) return noOrders();
+        S.res.budget -= ic;
+        S.infra[ik] = ilv + 1;
+        if (ik === 'water') S.water = clamp((S.water || 50) + 4, 0, 100);
+        if (ik === 'roads') S.res.industry = clamp(S.res.industry + 2, 0, 100);
+        if (ik === 'power') S.res.energy = clamp(S.res.energy + 2, 0, 100);
+        note(ip.n + ' المستوى ' + (ilv + 1), 'good');
+        return { ok: true, msg: ip.n + ' الآن المستوى ' + (ilv + 1) };
+      }
       case 'import': {
         var idx = parseInt(iso, 10);
         var of = S.offers && S.offers[idx];
@@ -1407,8 +1475,62 @@ window.G = (function () {
     }
     if (S.decs.length) g7.push('قرارات تنتظرك: ' + S.decs.length);
 
+    /* ===== batch 8 ===== */
+    var g8 = [];
+    if (!S.tech) S.tech = { pts: 0, done: [] };
+    if (!S.infra) S.infra = { roads: 1, power: 1, water: 1, net: 1 };
+    if (!S.goals) S.goals = [];
+    var pts = 2 + S.min.science * 1.5 + S.min.edu * 0.8 + S.res.industry * 0.05 +
+      (S.tech.done.indexOf('ai') >= 0 ? 1 : 0);
+    S.tech.pts = Math.round((S.tech.pts + pts) * 10) / 10;
+    if (S.tech.done.indexOf('agri') >= 0) S.res.food = clamp(S.res.food + 0.3, 0, 100);
+    if (S.tech.done.indexOf('solar') >= 0) S.res.energy = clamp(S.res.energy + 0.3, 0, 100);
+    if (S.tech.done.indexOf('auto') >= 0) { S.res.industry = clamp(S.res.industry + 0.4, 0, 100); S.res.budget += 0.5; }
+    if (S.tech.done.indexOf('pharma') >= 0) S.res.popularity = clamp(S.res.popularity + 0.3, 0, 100);
+    if (S.tech.done.indexOf('ai') >= 0) { S.res.budget += 1; S.res.industry = clamp(S.res.industry + 0.3, 0, 100); }
+    S.res.industry = clamp(S.res.industry + (S.infra.roads - 1) * 0.25, 0, 100);
+    S.res.energy = clamp(S.res.energy + (S.infra.power - 1) * 0.3, 0, 100);
+    S.res.budget += (S.infra.net - 1) * 0.2;
+    var d8 = S.res.budget / 10 + S.res.industry + S.res.army / 25 + S.tech.done.length * 8 +
+      (S.infra.roads + S.infra.power + S.infra.water + S.infra.net) * 3;
+    var eraN = 0;
+    ERAS.forEach(function (e, i) { if (d8 >= e.d) eraN = i; });
+    if (eraN > (S.era || 0)) {
+      S.era = eraN;
+      note('عصر جديد: ' + ERAS[eraN].n, 'good');
+      g8.push('ترقية العصر: ' + ERAS[eraN].n);
+    }
+    var myScore = S.res.budget / 10 + S.res.industry + S.res.army / 25 + S.pop * 2 +
+      S.tech.done.length * 6 + (S.era || 0) * 12;
+    var rows8 = [];
+    Object.keys(S.rel).forEach(function (iso) {
+      var st = stats(iso);
+      rows8.push({ i: iso, s: (st.budget || 0) / 10 + (st.industry || 0) + (st.army || 0) / 25 + (st.pop || 20) * 2 });
+    });
+    rows8.sort(function (a, b) { return b.s - a.s; });
+    var rk = 1;
+    rows8.forEach(function (r) { if (r.s > myScore) rk++; });
+    S.rank = rk;
+    S.rankTop = rows8.slice(0, 7).map(function (r) { return { i: r.i, s: Math.round(r.s) }; });
+    g8.push('الترتيب العالمي #' + rk + ' • ' + ERAS[S.era || 0].n + ' • تقنيات ' + S.tech.done.length + '/' + TECHS.length +
+      ' • نقاط بحث ' + Math.round(S.tech.pts));
+    GOALS.forEach(function (gl) {
+      if (S.goals.indexOf(gl.id) >= 0) return;
+      if (gl.f()) {
+        S.goals.push(gl.id);
+        note('هدف محقق: ' + gl.n, 'good');
+        g8.push('هدف محقق: ' + gl.n);
+      }
+    });
+    if (S.y >= 2040 && !S.endgame) {
+      S.endgame = S.y;
+      note('انتهت الحقبة 2027-2040 — تقرير الحكم النهائي', 'good');
+      g8.push('نهاية الحقبة: ' + S.goals.length + ' من ' + GOALS.length + ' أهداف');
+    }
+
     var rep = {
-      m: S.m, y: S.y, lines: lines, reactions: reactions, g3: g3, g6: g6, g7: g7,
+      m: S.m, y: S.y, lines: lines, reactions: reactions, g3: g3, g6: g6, g7: g7, g8: g8,
+      era: S.era || 0, rank: S.rank || 0,
       ind: { unemp: S.ind.unemp, infl: S.ind.infl, sec: S.ind.sec, appr: S.ind.appr },
       decs: S.decs.slice(),
       crisis: S.crisis ? { n: S.crisis.n, left: S.crisis.left } : null,
@@ -1447,6 +1569,6 @@ window.G = (function () {
     newGame: newGame, load: load, save: save, reset: reset, state: state,
     act: act, endMonth: endMonth, nameOf: nameOf, stats: stats, rel: rel,
     strength: strength, flag: flag, clamp: clamp, BUILD: BUILD, MINP: MINP, TRAITS: TRAITS,
-    ACHS: ACHS, CRISES: CRISES, OPPTR: OPPTR, DECS: DECS
+    ACHS: ACHS, CRISES: CRISES, OPPTR: OPPTR, DECS: DECS, TECHS: TECHS, INFRA: INFRA, ERAS: ERAS, GOALS: GOALS
   };
 })();
