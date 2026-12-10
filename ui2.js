@@ -483,7 +483,7 @@ window.UI = (function () {
       try { len = el.getComputedTextLength() * kk; } catch (e) { len = 0; }
       var px = 18;
       if (maxWs !== 0) px = Math.min(18, 18 * maxWs / len);
-      if (maxHs !== 0) px = Math.min(px, maxHs * 0.66);
+      if (maxHs !== 0) px = Math.min(px, maxHs * 0.85);
       if (px < 13) { el.__px = 0; el.style.display = 'none'; continue; }
       el.__px = px;
       el.setAttribute('font-size', (px / kk).toFixed(2));
@@ -505,7 +505,7 @@ window.UI = (function () {
       if (!p) return false;
       try { return p.isPointInFill(new DOMPoint(x, y)); } catch (e2) { return true; }
     };
-    var NUDGE = [[0, 0], [0, -10], [0, 10], [-12, 0], [12, 0], [0, -18], [0, 18], [-20, 0], [20, 0], [0, -26], [0, 26]];
+    var NUDGE = [[0, 0], [0, -10], [0, 10], [-12, 0], [12, 0], [0, -20], [0, 20], [-20, 0], [20, 0], [0, -32], [0, 32], [-32, 0], [32, 0], [0, -44], [0, 44], [-44, 0], [44, 0]];
     for (i = 0; i < list.length; i++) {
       var L = list[i], e3 = L.e, ok = false;
       var bx = e3.__lx, by = e3.__ly;
