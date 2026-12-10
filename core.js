@@ -505,7 +505,7 @@ window.G = (function () {
     { id: 'era', n: 'قوة عالمية', d: 'الوصول إلى العصر الرابع', f: function () { return (S.era || 0) >= 3; } }
   ];
 
-  function act(a, iso) {
+  function act(a, iso, val) {
     var r = { ok: false, msg: '' };
     var nm = iso ? nameOf(iso) : '';
     switch (a) {
@@ -776,6 +776,7 @@ window.G = (function () {
         return { ok: true, msg: 'حظر تجاري على ' + nm + ' — الشعبية +2، العلاقة -22' };
       case 'war': {
         if (S.d.war[iso]) return { ok: false, msg: 'أنت في حرب مع ' + nm + ' بالفعل' };
+        if (cfOf(iso) > 0) return { ok: false, msg: 'هدنة سارية مع ' + nm + ' — ' + cfOf(iso) + ' شهر' };
         if (!spend(2)) return noOrders();
         var me = strength(S.me) * terrainMod(iso), them = strength(iso) * 1.22;
         var p = me / (me + them);
@@ -783,12 +784,14 @@ window.G = (function () {
         var lines = [];
         lines.push('أرض ' + nm + ': ' + TERNAME[terrainOf(iso)]);
         if (win) {
-          var gain = Math.round(6 + them / 55);
+          var W = applyWin(iso, nm);
+          var gain = W.gain;
           S.res.budget += gain;
-          S.res.popularity = clamp(S.res.popularity + 7, 0, 100);
+          S.res.popularity = clamp(S.res.popularity + W.pop, 0, 100);
           S.res.army = Math.max(40, S.res.army * 0.92);
-          S.res.industry = clamp(S.res.industry - 2, 0, 100);
-          S.rel[iso] = clamp(rel(iso) - 40, -100, 100);
+          S.res.industry = clamp(S.res.industry - 2 + W.industry, 0, 100);
+          S.rel[iso] = clamp(rel(iso) + W.rel, -100, 100);
+          if (W.regime) note('سقط نظام ' + nm + ' بعد الحرب', 'good');
           note('انتصار عسكري على ' + nm, 'good');
           var cw = casualties(0.06), cm = moraleHit(-6);
           lines.push('انتصار على ' + nm + ': الميزانية +' + gain + ' مليار، الشعبية +7، خسائر ' + cw + ' وحدة، الروح ' + cm);
@@ -808,10 +811,30 @@ window.G = (function () {
         S.d.war[iso] = true;
         return { ok: true, msg: lines.join(' — '), war: win };
       }
+      case 'wargoal': {
+        if (!GOALS[val]) return { ok: false, msg: '' };
+        if (!S.goal) S.goal = {};
+        S.goal[iso] = val;
+        return { ok: true, msg: 'هدف الحرب مع ' + nm + ': ' + GOALS[val] };
+      }
+      case 'mediate': {
+        if (!S.d.war[iso]) return { ok: false, msg: 'لا حرب مع ' + nm };
+        if (!spend(2)) return noOrders();
+        delete S.d.war[iso];
+        if (S.warM) delete S.warM[iso];
+        if (!S.cf) S.cf = {};
+        S.cf[iso] = 6;
+        S.rel[iso] = clamp(rel(iso) + 8, -100, 100);
+        note('وساطة دولية أنهت الحرب مع ' + nm, 'good');
+        return { ok: true, msg: 'وساطة: انتهت الحرب وهدنة ٦ أشهر' };
+      }
       case 'peace':
         if (!S.d.war[iso]) return { ok: false, msg: 'لا حرب مع ' + nm };
         if (!spend(1)) return noOrders();
         delete S.d.war[iso];
+        if (!S.cf) S.cf = {};
+        S.cf[iso] = 3;
+        if (S.warM) delete S.warM[iso];
         S.rel[iso] = clamp(rel(iso) + 10, -100, 100);
         S.res.popularity = clamp(S.res.popularity - 2, 0, 100);
         note('وقف إطلاق نار مع ' + nm, 'good');
@@ -1294,7 +1317,7 @@ window.G = (function () {
   /* ================= 53: الأرض في الحرب ================= */
   var TERRAIN = {};
   (function () {
-    var m = ['IR', 'TR', 'AF', 'PK', 'CH', 'AT', 'GE', 'AM', 'NP', 'PE', 'BO', 'EC', 'CO', 'MX', 'ET', 'KE', 'MA', 'DZ', 'IQ', 'SY', 'LB', 'GR', 'IT', 'ES', 'JP', 'KR', 'CN', 'IN', 'MM', 'TH', 'VN', 'CL', 'AR', 'SA', 'YE', 'OM'];
+    var m = ['IR', 'TR', 'AF', 'PK', 'CH', 'AT', 'GE', 'AM', 'NP', 'PE', 'BO', 'EC', 'CO', 'MX', 'ET', 'KE', 'MA', 'DZ', 'IQ', 'SY', 'LB', 'GR', 'IT', 'ES', 'JP', 'KR', 'CN', 'IN', 'MM', 'TH', 'VN', 'CL', 'AR', 'YE', 'OM'];
     m.forEach(function (k) { TERRAIN[k] = 'mountain'; });
     ['SA', 'AE', 'KW', 'QA', 'LY', 'SD', 'MR', 'NE', 'TD', 'EG', 'DZ', 'JO', 'IQ', 'SY', 'OM', 'YE', 'MN', 'AU', 'NA', 'BW'].forEach(function (k) {
       if (!TERRAIN[k]) TERRAIN[k] = 'desert';
@@ -1330,6 +1353,46 @@ window.G = (function () {
       g7.push('الجيش بلا إمداد: الروح تنزل والقوة تتآكل');
     }
     return cost;
+  }
+
+  /* ================= 55: أهداف الحرب وشروط الصلح ================= */
+  var GOALS = { land: 'أرض ومكاسب', regime: 'تغيير النظام', punish: 'تأديب فقط' };
+  var GOALDESC = {
+    land: 'مكاسب اقتصادية أكبر، لكن العلاقات تنهار',
+    regime: 'شعبية أعلى عند النصر، وخسائر أقل في العلاقات',
+    punish: 'شعبية سريعة وعلاقات تتضرر أقل، بلا مكاسب'
+  };
+  function goalOf(iso) { return (S.goal && S.goal[iso]) || 'land'; }
+  function applyWin(iso, nm) {
+    var g = goalOf(iso), out = {};
+    if (g === 'land') {
+      out.gain = Math.round(8 + strength(iso) / 45);
+      out.industry = 2;
+      out.pop = 6;
+      out.rel = -45;
+    } else if (g === 'regime') {
+      out.gain = Math.round(4 + strength(iso) / 90);
+      out.industry = 0;
+      out.pop = 11;
+      out.rel = -22;
+      out.regime = true;
+    } else {
+      out.gain = Math.round(3 + strength(iso) / 120);
+      out.industry = -1;
+      out.pop = 9;
+      out.rel = -14;
+    }
+    return out;
+  }
+
+  /* ================= 56: الهدنة والوساطة ================= */
+  function cfOf(iso) { return (S.cf && S.cf[iso]) || 0; }
+  function cfTick() {
+    if (!S.cf) return;
+    Object.keys(S.cf).forEach(function (k) {
+      S.cf[k] = Math.max(0, S.cf[k] - 1);
+      if (!S.cf[k]) delete S.cf[k];
+    });
   }
 
   /* ================= 50: التصنيف الائتماني ================= */
@@ -2066,6 +2129,7 @@ window.G = (function () {
     try { linesTick(g6); } catch (eI) {}
     try { migTick(g6); } catch (eMg) {}
     try { logisticsTick(g7); } catch (eLg) {}
+    try { cfTick(); } catch (eCf) {}
     try { cabTick(g7); } catch (eB) {}
     /* مظاهرات */
     if (S.unrest > 55 && Math.random() < (S.unrest - 45) / 120) {
@@ -2244,6 +2308,7 @@ window.G = (function () {
     ORG_MEMBERS: ORG_MEMBERS, orgMembers: orgMembers, openVote: openVote, voteTally: voteTally, GDEM: GDEM,
     OUTLETS: OUTLETS, outlets: outlets, outletDef: outletDef, ANAME: ANAME, MNAME: MNAME,
     PARTIES: PARTIES, parties: parties, RATINGS: RATINGS, ratingName: ratingName, LINES: LINES,
-    TERNAME: TERNAME, terrainOf: terrainOf, TERRAIN: TERRAIN
+    TERNAME: TERNAME, terrainOf: terrainOf, TERRAIN: TERRAIN,
+    GOALS: GOALS, GOALDESC: GOALDESC, goalOf: goalOf, cfOf: cfOf
   };
 })();
