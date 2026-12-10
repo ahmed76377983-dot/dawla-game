@@ -1138,6 +1138,8 @@ window.UI = (function () {
       '<div style="margin-top:8px"><button class="b" data-panel="imports">افتح الواردات</button></div></div>' +
       '<div class="box"><h4>المجتمع</h4><div class="s">فئات وتنظيمات مسلحة وسوق سوداء.</div>' +
       '<div style="margin-top:8px"><button class="b" data-panel="society">افتح المجتمع</button></div></div>' +
+      '<div class="box"><h4>الإعدادات</h4><div class="s">سمة وصوت وسرعة وحجم نص.</div>' +
+      '<div style="margin-top:8px"><button class="b" data-panel="settings">افتح الإعدادات</button></div></div>' +
       '<div class="box"><h4>شجرة البحث</h4><div class="s">تقنيات تفتح تقنيات.</div>' +
       '<div style="margin-top:8px"><button class="b" data-panel="tech">افتح البحث</button></div></div>' +
       '<div class="box"><h4>المسار والترتيب</h4><div class="s">عصور وأهداف وترتيب عالمي.</div>' +
@@ -1344,6 +1346,61 @@ window.UI = (function () {
     sheet('القضاء والمحاكمات', 'فساد ومحاكمات', body);
   };
 
+  function applySet() {
+    var st = (G.state() || {}).set || {};
+    var b = document.body;
+    b.classList.remove('day', 't-s', 't-m', 't-l');
+    if (st.theme === 'day') b.classList.add('day');
+    b.classList.add('t-' + (st.size || 'm'));
+  }
+  window.__applySet = applySet;
+
+  function buzz(ms) {
+    var st = (G.state() || {}).set || {};
+    if (!st.haptics) return;
+    try { if (navigator.vibrate) navigator.vibrate(ms || 18); } catch (e) {}
+  }
+  window.__buzz = buzz;
+
+  PANELS.settings = function () {
+    var S = G.state();
+    var st = S.set || {};
+    var body = '<div class="hint">كل ما هنا يُحفظ مع اللعبة ويعود كما هو عند فتحها.</div>';
+    body += '<div class="grid2">';
+    body += '<div class="box"><h4>' + ico('globe') + ' السمة</h4><div class="s">ليلي داكن أو نهاري أفتح.</div>' +
+      '<div style="display:flex;gap:8px;margin-top:8px">' +
+      '<button class="b' + (st.theme === 'day' ? '' : ' ghost') + '" data-a="settheme" data-iso="day">نهاري</button>' +
+      '<button class="b' + (st.theme === 'day' ? ' ghost' : '') + '" data-a="settheme" data-iso="night">ليلي</button></div></div>';
+    body += '<div class="box"><h4>' + ico('book') + ' حجم النص</h4><div class="s">يصغّر أو يكبّر واجهة اللعبة.</div>' +
+      '<div style="display:flex;gap:8px;margin-top:8px">' +
+      [['s', 'صغير'], ['m', 'متوسط'], ['l', 'كبير']].map(function (p) {
+        return '<button class="b' + ((st.size || 'm') === p[0] ? '' : ' ghost') + '" data-a="setsize" data-iso="' + p[0] + '">' + p[1] + '</button>';
+      }).join('') + '</div></div>';
+    body += '<div class="box"><h4>' + ico('play') + ' سرعة الوقت</h4><div class="s">' +
+      'التشغيل التلقائي ينهي الشهور وحده — يتوقف عند أي نافذة مفتوحة.</div>' +
+      '<div style="display:flex;gap:8px;margin-top:8px">' +
+      [1, 2, 4].map(function (sp) {
+        return '<button class="b' + ((st.speed || 1) === sp ? '' : ' ghost') + '" data-a="setspeed" data-iso="' + sp + '">' + sp + 'x</button>';
+      }).join('') +
+      '<button class="b' + (st.auto ? '' : ' ghost') + '" data-a="autoplay">' + (st.auto ? 'أوقف التشغيل' : 'شغّل تلقائياً') + '</button></div></div>';
+    body += '<div class="box"><h4>' + ico('gear') + ' الصوت والحركة</h4><div class="s">' +
+      'الصوت ' + (st.sound ? 'مفعّل' : 'مكتوم') + ' • الاهتزاز ' + (st.haptics ? 'مفعّل' : 'مغلق') +
+      ' • الحركة ' + (st.motion ? 'مفعّلة' : 'مغلقة') + '</div>' +
+      '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' +
+      '<button class="b' + (st.sound ? '' : ' ghost') + '" data-a="setsound">' + (st.sound ? 'اكتم الصوت' : 'فعّل الصوت') + '</button>' +
+      '<button class="b' + (st.haptics ? '' : ' ghost') + '" data-a="sethaptics">الاهتزاز</button>' +
+      '<button class="b' + (st.motion ? '' : ' ghost') + '" data-a="setmotion">الحركة</button></div></div>';
+    body += '</div>';
+    body += '<div class="box" style="margin-top:10px"><h4>' + ico('info') + ' الحفظ والمتابعة</h4>' +
+      '<div class="s">اللعبة تحفظ نفسها بعد كل أمر وكل شهر. عند فتحها تعود من آخر حفظ.</div>' +
+      '<div style="display:flex;gap:8px;margin-top:8px">' +
+      '<button class="b ghost" data-a="save">احفظ الآن</button>' +
+      '<button class="b ghost" data-a="continue">متابعة من الحفظ</button></div></div>';
+    body += '<div class="box" style="margin-top:10px"><h4>' + ico('chat') + ' اللغة</h4>' +
+      '<div class="s">العربية هي لغة اللعبة حالياً. الإنجليزية في تحديث لاحق.</div></div>';
+    sheet('الإعدادات', 'سمة وصوت وسرعة', body);
+  };
+
   PANELS.tech = function () {
     var S = G.state();
     var tc = S.tech || { pts: 0, done: [] };
@@ -1500,6 +1557,23 @@ window.UI = (function () {
     sheet('الجريدة', 'عدد هذا الشهر', body);
   };
 
+  var autoTimer = null;
+  function autoTick() {
+    var S = G.state();
+    var st = S.set || {};
+    if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+    if (!st.auto) return;
+    var ms = 12000 / (st.speed || 1);
+    autoTimer = setInterval(function () {
+      var sh = document.getElementById('sheet'), cd = document.getElementById('card');
+      var busy = (sh && getComputedStyle(sh).display !== 'none') || (cd && getComputedStyle(cd).display !== 'none');
+      if (busy) return;
+      if (window.__buzz) window.__buzz(10);
+      doEndMonth();
+    }, ms);
+  }
+  window.__autoTick = autoTick;
+
   function openPanel(id) {
     if (id === 'pause') { togglePause(true); return; }
     if (id === 'play') { if (pauseEl.style.display === 'block') togglePause(false); else toast('اختر دولة من الخريطة، أو أنهِ الشهر'); return; }
@@ -1584,11 +1658,29 @@ window.UI = (function () {
 
   function handleAction(a, iso) {
     if (a === 'save') { G.save(); toast('تم الحفظ'); return; }
+    if (a === 'continue') {
+      G.load();
+      if (window.__applySet) window.__applySet();
+      closeSheet();
+      refresh(); rerender();
+      toast('تم استئناف الحكم من آخر حفظ');
+      return;
+    }
+    if (a === 'settheme' || a === 'setsize' || a === 'setsound' || a === 'sethaptics' || a === 'setmotion' || a === 'setspeed' || a === 'autoplay') {
+      var rs0 = G.act(a, iso);
+      if (rs0.msg) toast(rs0.msg);
+      G.save();
+      if (window.__applySet) window.__applySet();
+      if (window.__autoTick) window.__autoTick();
+      openPanel('settings');
+      return;
+    }
     if (a === 'askwar') { pendingWar = iso; rerender(); return; }
     if (a === 'cancelwar') { pendingWar = null; rerender(); return; }
     var res = G.act(a, iso);
     if (res.msg) toast(res.msg);
     if (res.ok) {
+      if (window.__buzz) window.__buzz(a === 'dec' || a === 'research' || a === 'infraup' ? 26 : 14);
       G.save();
       if (a === 'newgame') { closeSheet(); closeCard(); refresh(); return; }
       refresh();
@@ -1897,4 +1989,6 @@ document.addEventListener('DOMContentLoaded', function () { window.UI.init(); })
       layer.addEventListener(ev, function () { if (timer) { clearTimeout(timer); timer = null; } });
     });
   });
+  if (window.__applySet) window.__applySet();
+  if (window.__autoTick) window.__autoTick();
 })();
