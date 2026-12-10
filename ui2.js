@@ -45,7 +45,7 @@ window.UI = (function () {
     { icon: 'shield', label: 'الجيش', key: 'army' }
   ];
 
-  function grp(v) { return String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function grp(v) { return String(v).replace(/\B(?=(\d{3})+(?!\d))/g, '٬'); }
   function fmtB(n) {
     if (n >= 1000) { var t = Math.round(n / 100) / 10; return (t % 1 ? t.toFixed(1).replace(/\.0$/, '') : t) + ' تريليون'; }
     return grp(Math.round(n)) + ' مليار';
@@ -859,6 +859,32 @@ window.UI = (function () {
   /* ------------------------------- بطاقة الدولة ------------------------------- */
   function kv(k, v) { return '<div class="kv"><span>' + k + '</span><b>' + v + '</b></div>'; }
 
+  function emptyArt(kind) {
+    var a = '<svg viewBox="0 0 120 88" class="emptyart" aria-hidden="true">';
+    if (kind === 'news') {
+      a += '<rect x="16" y="14" width="88" height="60" rx="4" fill="none" stroke="#b98f2e" stroke-width="2.5"/>' +
+        '<path d="M28 30h64M28 42h64M28 54h40" stroke="#c9a24a" stroke-width="2.5" stroke-linecap="round"/>' +
+        '<path d="M78 50l12 12 8-9" stroke="#8fae6a" stroke-width="2.5" fill="none" stroke-linecap="round"/>';
+    } else if (kind === 'reports') {
+      a += '<rect x="22" y="10" width="60" height="68" rx="4" fill="none" stroke="#b98f2e" stroke-width="2.5"/>' +
+        '<path d="M34 24h36M34 36h36M34 48h24" stroke="#c9a24a" stroke-width="2.5" stroke-linecap="round"/>' +
+        '<circle cx="86" cy="58" r="16" fill="none" stroke="#b98f2e" stroke-width="2.5"/>' +
+        '<path d="M86 50v9l7 5" stroke="#c9a24a" stroke-width="2.5" fill="none" stroke-linecap="round"/>';
+    } else if (kind === 'log') {
+      a += '<path d="M26 16h50l18 18v42H26z" fill="none" stroke="#b98f2e" stroke-width="2.5" stroke-linejoin="round"/>' +
+        '<path d="M76 16v18h18" fill="none" stroke="#b98f2e" stroke-width="2.5"/>' +
+        '<path d="M38 46h34M38 58h34M38 70h22" stroke="#c9a24a" stroke-width="2.5" stroke-linecap="round"/>';
+    } else {
+      a += '<circle cx="60" cy="44" r="26" fill="none" stroke="#b98f2e" stroke-width="2.5"/>' +
+        '<path d="M60 30v16l11 7" stroke="#c9a24a" stroke-width="2.5" fill="none" stroke-linecap="round"/>';
+    }
+    return a + '</svg>';
+  }
+  function emptyBox(kind, title, sub) {
+    return '<div class="empty">' + emptyArt(kind) + '<div class="et">' + title + '</div>' +
+      (sub ? '<div class="es">' + sub + '</div>' : '') + '</div>';
+  }
+
   function openCard(iso, x, y) {
     curCard = iso;
     if (x === undefined || x === null) { if (cardPos) { x = cardPos[0]; y = cardPos[1]; } else { x = 700; y = 560; } }
@@ -1120,7 +1146,7 @@ window.UI = (function () {
   PANELS.reports = function () {
     var S = G.state();
     var body = '';
-    if (!S.reports.length) body = '<div class="hint">لا توجد تقارير بعد — أنهِ الشهر لتظهر أولى التقارير.</div>';
+    if (!S.reports.length) body = emptyBox('reports', 'لا توجد تقارير بعد', 'أنهِ الشهر ليظهر أول تقرير، ومع كل شهر يتراكم سجل تحكم منه.');
     S.reports.slice(0, 8).forEach(function (r) {
       body += '<div class="evt"><div class="h">' + monthName(r.m) + ' ' + r.y + '</div>' +
         '<div class="d">' + r.event.h + ' — ' + r.event.d + '</div>' +
@@ -1220,7 +1246,13 @@ window.UI = (function () {
   PANELS.news = function () {
     var S = G.state();
     var body = '';
-    if (!S.news.length) body = '<div class="hint">لا أخبار بعد.</div>';
+    if (!S.news.length) body = emptyBox('news', 'لا أخبار بعد', 'كل حدث يقع في الدولة أو في العالم يظهر هنا بترتيب الشهور.');
+    var head = S.news[0] || null;
+    body += '<div class="mast">' +
+      '<div class="mast-k">صحيفة الدولة</div>' +
+      '<div class="mast-r"><span>العدد ' + num(S.turn + 1) + '</span><span>' + monthName(S.m) + ' ' + S.y + '</span><span>تصدر شهرياً</span></div>' +
+      (head ? '<div class="mast-h">' + head.t + '</div>' : '') +
+      '</div>';
     S.news.slice(0, 30).forEach(function (n) {
       body += '<div class="row">' + evtIcon(n.tone) + '<div class="m">' + monthName(n.m) + ' ' + n.y + '</div>' +
         '<div class="nm" style="min-width:0;font-weight:700">' + n.t + '</div>' +
@@ -1552,7 +1584,7 @@ window.UI = (function () {
     var S = G.state();
     var lg = S.log || [];
     var body = '<div class="hint">كل أمر وقرار سجّلته، الأحدث أولاً.</div>';
-    if (!lg.length) body += '<div class="box"><div class="s">السجل فارغ — كل أمر تنفذه يظهر هنا.</div></div>';
+    if (!lg.length) body += emptyBox('log', 'السجل فارغ', 'كل أمر تنفذه أو قرار تتخذه يُسجَّل هنا بالشهر، لتعرف من أين أتيت.');
     body += '<div class="grid2">';
     lg.slice(0, 40).forEach(function (e) {
       body += '<div class="box"><h4>' + monthName(e.m) + ' ' + e.y + '</h4><div class="s">' + e.t + '</div></div>';
@@ -1912,24 +1944,38 @@ window.UI = (function () {
 
   /* ------------------------------- مساعدات ------------------------------- */
   var toastT = null;
+  var toastQ = [], toastBusy = false;
   function toast(msg, actionLabel, actionFn) {
+    toastQ.push({ m: msg, l: actionLabel, f: actionFn });
+    if (toastQ.length > 5) toastQ.shift();
+    if (!toastBusy) nextToast();
+  }
+  function nextToast() {
+    var t = toastQ.shift();
+    if (!t) { toastBusy = false; toastEl.classList.remove('on'); return; }
+    toastBusy = true;
     toastEl.innerHTML = '';
     var sp = document.createElement('span');
-    sp.textContent = msg;
+    sp.textContent = t.m;
     toastEl.appendChild(sp);
-    if (actionLabel) {
+    if (t.l) {
       var ab = document.createElement('button');
       ab.className = 'toast-act';
-      ab.textContent = actionLabel;
+      ab.textContent = t.l;
       ab.addEventListener('click', function () {
-        if (actionFn) actionFn();
+        if (t.f) t.f();
+        toastQ.length = 0;
+        toastBusy = false;
         toastEl.classList.remove('on');
       });
       toastEl.appendChild(ab);
     }
     toastEl.classList.add('on');
     clearTimeout(toastT);
-    toastT = setTimeout(function () { toastEl.classList.remove('on'); }, 2600);
+    toastT = setTimeout(function () {
+      toastEl.classList.remove('on');
+      setTimeout(nextToast, 190);
+    }, toastQ.length ? 1900 : 2600);
   }
   function togglePause(on) {
     pauseEl.style.display = on ? 'grid' : 'none';
