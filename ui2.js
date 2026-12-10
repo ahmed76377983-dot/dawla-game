@@ -785,6 +785,13 @@ window.UI = (function () {
     list = list.filter(function (v, i, a) { return a.indexOf(v) === i && v !== home; });
     list.sort(function (a, b) { return G.rel(b) - G.rel(a); });
     var body = '<div class="hint">كل أمر يكلّف نقطة أمر واحدة. العلاقة تفتح التحالفات وتغلق الحروب.</div>';
+    body += '<div class="box"><h4>المنظمات الدولية</h4><div class="s">العضوية تفتح نفوذاً وتكلّف اشتراكاً شهرياً</div>' +
+      '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">' +
+      [['arab', 'الجامعة العربية', 6], ['au', 'الاتحاد الأفريقي', 5], ['brics', 'بريكس', 12]].map(function (o) {
+        var has = !!(S.d.org && S.d.org[o[0]]);
+        return '<button class="b ' + (has ? 'on' : 'ghost') + '" data-a="joinorg" data-iso="' + o[0] + '"' + (has ? ' disabled' : '') + '>' +
+          o[1] + (has ? ' ✓' : ' (' + o[2] + 'B)') + '</button>';
+      }).join('') + '</div></div>';
     list.forEach(function (iso) {
       var r = G.rel(iso);
       body += '<div class="row"><img class="fg" src="' + G.flag(iso) + '">' +
@@ -794,6 +801,8 @@ window.UI = (function () {
         '<button class="b" data-a="pact" data-iso="' + iso + '"' + (S.d.pact[iso] ? ' disabled' : '') + '>' + (S.d.pact[iso] ? 'ميثاق ✓' : 'ميثاق') + '</button>' +
         '<button class="b" data-a="alliance" data-iso="' + iso + '"' + (S.d.ally[iso] ? ' disabled' : '') + '>' + (S.d.ally[iso] ? 'تحالف ✓' : 'تحالف') + '</button>' +
         '<button class="b ghost" data-a="unvote" data-iso="' + iso + '">تصويت</button>' +
+        '<button class="b ghost" data-a="aid" data-iso="' + iso + '">مساعدة</button>' +
+        '<button class="b ghost" data-a="blockade" data-iso="' + iso + '">' + (S.d.blockade && S.d.blockade[iso] ? 'رفع الحصار' : 'حصار') + '</button>' +
         '</div></div>';
     });
     sheet('الدبلوماسية', 'سفارات، مواثيق، تحالفات', body);
