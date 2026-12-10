@@ -140,6 +140,16 @@ window.UI = (function () {
     ov.style.cssText = 'position:fixed;inset:0;z-index:9999;overflow:auto;display:block;color:#ece0c6;font-family:inherit;' +
       'background:linear-gradient(180deg,rgba(7,14,24,.80) 0%,rgba(9,18,30,.90) 60%,rgba(6,11,19,.97) 100%),' + mapUrl + ' center/cover no-repeat,#08111c';
     var css = '<style>' +
+      '#boot .bg{position:fixed;inset:-6%;background:' + mapUrl + ' center/cover no-repeat;transform:scale(1.06);animation:bootDrift 38s ease-in-out infinite alternate;will-change:transform}' +
+      '#boot .vig{position:fixed;inset:0;background:radial-gradient(circle at 50% 45%,rgba(0,0,0,0) 38%,rgba(4,8,14,.78) 100%);pointer-events:none;z-index:1}' +
+      '#boot .wrap{position:relative;z-index:2}' +
+      '@keyframes bootDrift{0%{transform:scale(1.06) translate3d(-1.2%,-.8%,0)}100%{transform:scale(1.14) translate3d(1.2%,1%,0)}}' +
+      '@keyframes bootIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}' +
+      '#boot .ttl,#boot .orn{animation:bootIn .7s ease-out both}' +
+      '#boot .fl{animation:bootIn .7s ease-out .1s both}' +
+      '#boot .grid{animation:bootIn .7s ease-out .18s both}' +
+      '#boot .info{animation:bootIn .6s ease-out .26s both}' +
+      '#boot .go{animation:bootIn .6s ease-out .34s both}' +
       '#boot .wrap{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px 12px 20px;box-sizing:border-box}' +
       '#boot .ttl{font-size:clamp(40px,min(8vw,9vh),66px);font-weight:900;line-height:1;color:#e2bd62;letter-spacing:3px;text-shadow:0 2px 0 #6d531a,0 6px 26px rgba(212,175,90,.35)}' +
       '#boot .orn{display:flex;align-items:center;gap:10px;width:min(360px,70vw)}' +
@@ -176,7 +186,7 @@ window.UI = (function () {
       return '<div class="sw' + (on ? ' on' : '') + '" data-sw="' + iso + '"><button class="sh" data-boot="' + iso + '" aria-label="' + G.nameOf(iso) + '">' +
         '<div class="in"><img src="' + G.flag(iso) + '" alt=""><span>' + G.nameOf(iso) + '</span></div></button></div>';
     }
-    ov.innerHTML = css + '<div class="wrap">' +
+    ov.innerHTML = css + '<div class="bg"></div><div class="vig"></div><div class="wrap">' +
       '<div class="ttl">دولة</div>' +
       '<div class="orn"><i></i><b></b><i></i></div>' +
       '<div class="fl">يناير 2027. الخزينة في يدك، والشعب يراقب كل قرار.<br>اختر الدولة التي ستحكمها.</div>' +
@@ -283,11 +293,25 @@ window.UI = (function () {
     el.__h = setTimeout(function () { el.textContent = ''; el.className = 'delta'; }, 7000);
   }
 
+  function tickNum(el, target, fmt) {
+    var from = el.__tv, motion = true;
+    try { motion = G.state().set.motion !== 0; } catch (e) {}
+    el.__tv = target;
+    if (from === undefined || from === target || !motion || !window.requestAnimationFrame) { el.textContent = fmt(target); return; }
+    var t0 = performance.now(), dur = 320;
+    function step(now) {
+      var pr = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - pr, 3);
+      el.textContent = fmt(from + (target - from) * e);
+      if (pr < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
   function refresh() {
     var S = G.state();
     var eb = document.getElementById('v-budget'), ep = document.getElementById('v-pop');
-    eb.textContent = fmtB(S.res.budget); flash('budget', fmtB(S.res.budget), eb);
-    ep.textContent = num(Math.max(0, S.res.popularity)); flash('pop', num(Math.max(0, S.res.popularity)), ep);
+    tickNum(eb, S.res.budget, fmtB); flash('budget', fmtB(S.res.budget), eb);
+    tickNum(ep, Math.max(0, S.res.popularity), num); flash('pop', num(Math.max(0, S.res.popularity)), ep);
     document.getElementById('v-orders').textContent = S.orders + '/' + S.maxOrders;
     document.getElementById('v-people').textContent = S.pop.toFixed(1) + 'M';
     document.getElementById('v-army').textContent = fmtK(S.res.army);
