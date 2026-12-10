@@ -313,13 +313,20 @@ window.UI = (function () {
     requestAnimationFrame(step);
   }
 
+  var hudQueued = 0;
   function refresh() {
+    if (hudQueued) return;
+    if (!window.requestAnimationFrame) { refreshNow(); return; }
+    hudQueued = 1;
+    requestAnimationFrame(function () { hudQueued = 0; refreshNow(); });
+  }
+  function refreshNow() {
     var S = G.state();
     var eb = document.getElementById('v-budget'), ep = document.getElementById('v-pop');
     tickNum(eb, S.res.budget, fmtB); flash('budget', fmtB(S.res.budget), eb);
     tickNum(ep, Math.max(0, S.res.popularity), num); flash('pop', num(Math.max(0, S.res.popularity)), ep);
     document.getElementById('v-orders').textContent = S.orders + '/' + S.maxOrders;
-    document.getElementById('v-people').textContent = S.pop.toFixed(1) + 'M';
+    document.getElementById('v-people').textContent = Math.round(S.pop) + ' مليون';
     document.getElementById('v-army').textContent = fmtK(S.res.army);
     document.getElementById('v-date').textContent = '01.' + pad(S.m) + '.' + S.y;
     document.getElementById('v-month').textContent = 'الشهر ' + (S.turn + 1);
@@ -407,7 +414,7 @@ window.UI = (function () {
   function applyMap() {
     if (!mapwrap) return;
     mapwrap.style.transform = 'translate(' + mz.x.toFixed(1) + 'px,' + mz.y.toFixed(1) + 'px) scale(' + mz.k.toFixed(3) + ')';
-    if (mapwrap.__k !== mz.k) { mapwrap.__k = mz.k; scaleLabels(mz.k); }
+    if (mapwrap.__k !== mz.k) { mapwrap.__k = mz.k; scheduleLabels(mz.k); }
     updateMinimap();
   }
 
@@ -527,6 +534,16 @@ window.UI = (function () {
     }
   }
 
+  var lblRaf = 0, lblTimer = 0;
+  function scheduleLabels(k) {
+    if (!window.requestAnimationFrame) { scaleLabels(k); return; }
+    if (lblRaf) return;
+    lblRaf = requestAnimationFrame(function () {
+      lblRaf = 0;
+      clearTimeout(lblTimer);
+      lblTimer = setTimeout(function () { scaleLabels(k); }, 90);
+    });
+  }
   var labelEpoch = 0;
   try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { labelEpoch++; }); } catch (e0) {}
   function scaleLabels(k) {
@@ -544,6 +561,7 @@ window.UI = (function () {
       var clearWs = (el.__clearW || 0) * kk;
       var maxHs = (el.__boxH || 0) * kk;
       var boxWs = (el.__boxW || 0) * kk;
+      if (boxWs < 16 || maxHs < 7) { el.__px = 0; el.style.display = 'none'; continue; }
       var big = (el.__rank !== undefined && el.__rank < 8);
       var allowW = big ? Math.min(boxWs * 0.85, Math.max(clearWs, boxWs * 0.75)) : clearWs * 0.60;
       if (el.__lenEpoch !== labelEpoch) {
@@ -1756,6 +1774,13 @@ window.UI = (function () {
   };
 
   var autoTimer = null;
+  try {
+    document.addEventListener('visibilitychange', function () {
+      var hid = !!document.hidden;
+      document.documentElement.classList.toggle('app-hidden', hid);
+      if (!hid) { if (window.requestAnimationFrame) requestAnimationFrame(function () { if (svgEl) scaleLabels(mz.k); }); }
+    });
+  } catch (e) {}
   function autoTick() {
     var S = G.state();
     var st = S.set || {};
@@ -1763,6 +1788,7 @@ window.UI = (function () {
     if (!st.auto) return;
     var ms = 12000 / (st.speed || 1);
     autoTimer = setInterval(function () {
+      if (document.hidden) return;
       var sh = document.getElementById('sheet'), cd = document.getElementById('card');
       var busy = (sh && getComputedStyle(sh).display !== 'none') || (cd && getComputedStyle(cd).display !== 'none');
       if (busy) return;
