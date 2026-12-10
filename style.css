@@ -18,8 +18,8 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#08111c;font
 .c.hostile{fill:rgba(210,60,50,.22);stroke:#ffb3a6;stroke-width:2}
 .fring{fill:none;stroke:rgba(255,255,255,.92);stroke-width:1.6;pointer-events:none}
 .fl{pointer-events:none}
-.lh{fill:#0b1017;opacity:.55;filter:url(#bl);text-anchor:middle;font-weight:400;pointer-events:none}
-.lt{fill:#ffffff;stroke:#0e1116;stroke-width:3.6;paint-order:stroke;stroke-linejoin:round;stroke-linecap:round;text-anchor:middle;font-weight:700;opacity:.98;pointer-events:none}
+.lh{display:none}
+.lt{fill:#ffffff;stroke:#0e1116;stroke-width:2.2;paint-order:stroke;stroke-linejoin:round;stroke-linecap:round;text-anchor:middle;font-weight:700;opacity:1;pointer-events:none}
 .oc{fill:#a9cbe8;opacity:.80;text-anchor:middle;letter-spacing:3px;font-weight:400;pointer-events:none}
 .coast{fill:none;stroke:rgba(244,249,255,.92);stroke-width:2.0;vector-effect:non-scaling-stroke;pointer-events:none}
 #rotate{position:fixed;inset:0;z-index:99;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:linear-gradient(180deg,#0c1b2c,#081320);color:#f4e6bb;text-align:center;padding:24px}
