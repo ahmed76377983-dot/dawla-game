@@ -272,6 +272,16 @@ window.UI = (function () {
     setTimeout(function () { el.classList.remove('flash-up', 'flash-dn'); }, 800);
   }
 
+  function chip(el, txt, tone) {
+    if (!el) return;
+    if (el.__t === txt) return;
+    el.__t = txt;
+    el.textContent = txt;
+    el.className = 'delta' + (tone === 'dn' ? ' down' : '');
+    clearTimeout(el.__h);
+    el.__h = setTimeout(function () { el.textContent = ''; el.className = 'delta'; el.__t = ''; }, 6000);
+  }
+
   function refresh() {
     var S = G.state();
     var eb = document.getElementById('v-budget'), ep = document.getElementById('v-pop');
@@ -290,8 +300,8 @@ window.UI = (function () {
     db.textContent = ''; dp.textContent = '';
     if (S.last && S.last.lines) {
       var bl = S.last.lines[0], pl = S.last.lines[5];
-      if (bl) { db.textContent = bl.v; db.className = 'delta' + (bl.tone === 'dn' ? ' down' : ''); }
-      if (pl) { dp.textContent = pl.v; dp.className = 'delta' + (pl.tone === 'dn' ? ' down' : ''); }
+      if (bl) chip(db, bl.v, bl.tone);
+      if (pl) chip(dp, pl.v, pl.tone);
     }
     document.getElementById('d-people').textContent = '+' + Math.round(S.pop * 0.009 * 10) / 10;
     document.getElementById('d-army').textContent = S.last ? (S.last.lines[4] ? S.last.lines[4].v : '') : '';
@@ -480,11 +490,13 @@ window.UI = (function () {
       if (el.getAttribute('data-nofit')) { el.style.display = 'none'; continue; }
       var clearWs = (el.__clearW || 0) * kk;
       var maxHs = (el.__boxH || 0) * kk;
+      var areaScr = (el.__boxW || 0) * (el.__boxH || 0) * kk * kk;
+      var fillPct = areaScr > 18000 ? 0.75 : 0.60;
       el.setAttribute('font-size', (16 / kk).toFixed(2));
       var len = 0;
       try { len = el.getComputedTextLength() * kk; } catch (e) { len = 0; }
       var px = 16;
-      if (clearWs !== 0 && len !== 0) px = Math.min(16, 16 * (clearWs * 0.60) / len);
+      if (clearWs !== 0 && len !== 0) px = Math.min(16, 16 * (clearWs * fillPct) / len);
       if (maxHs !== 0) px = Math.min(px, maxHs * 0.80);
       if (px < 11) { el.__px = 0; el.style.display = 'none'; continue; }
       el.__px = px;
