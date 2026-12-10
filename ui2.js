@@ -373,18 +373,18 @@ window.UI = (function () {
       var ring = document.getElementById('selring');
       if (selP) {
         try {
-          var bb2 = selP.getBBox(), pad2 = Math.max(4, Math.min(bb2.width, bb2.height) * 0.06);
-          if (!ring) {
-            ring = document.createElementNS('http://www.w3.org/2000/svg', 'ellipse');
+          if (!ring || ring.__iso !== curCard) {
+            if (ring && ring.parentNode) ring.parentNode.removeChild(ring);
+            ring = selP.cloneNode(false);
             ring.setAttribute('id', 'selring');
+            ring.removeAttribute('data-iso');
             ring.setAttribute('pathLength', '100');
+            ring.setAttribute('class', 'selring');
+            ring.__iso = curCard;
             svgEl.appendChild(ring);
+            void ring.getBoundingClientRect();
+            ring.classList.add('draw');
           }
-          ring.setAttribute('cx', (bb2.x + bb2.width / 2).toFixed(1));
-          ring.setAttribute('cy', (bb2.y + bb2.height / 2).toFixed(1));
-          ring.setAttribute('rx', (bb2.width / 2 + pad2).toFixed(1));
-          ring.setAttribute('ry', (bb2.height / 2 + pad2).toFixed(1));
-          if (ring.__iso !== curCard) { ring.__iso = curCard; ring.classList.remove('draw'); void ring.getBoundingClientRect(); ring.classList.add('draw'); }
         } catch (e) {}
       } else if (ring && ring.parentNode) { ring.parentNode.removeChild(ring); }
     }
