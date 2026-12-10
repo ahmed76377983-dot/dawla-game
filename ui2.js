@@ -138,9 +138,9 @@ window.UI = (function () {
     var bm = document.querySelector('.basemap');
     var mapUrl = bm ? getComputedStyle(bm).backgroundImage : 'none';
     ov.style.cssText = 'position:fixed;inset:0;z-index:9999;overflow:auto;display:block;color:#ece0c6;font-family:inherit;' +
-      'background:linear-gradient(180deg,rgba(7,14,24,.80) 0%,rgba(9,18,30,.90) 60%,rgba(6,11,19,.97) 100%),' + mapUrl + ' center/cover no-repeat,#08111c';
+      'background:#08111c';
     var css = '<style>' +
-      '#boot .bg{position:fixed;inset:-6%;background:' + mapUrl + ' center/cover no-repeat;transform:scale(1.06);animation:bootDrift 38s ease-in-out infinite alternate;will-change:transform}' +
+      '#boot .bg{position:fixed;inset:-6%;background:linear-gradient(180deg,rgba(7,14,24,.80) 0%,rgba(9,18,30,.90) 60%,rgba(6,11,19,.97) 100%),' + mapUrl + ' center/cover no-repeat;transform:scale(1.06);animation:bootDrift 38s ease-in-out infinite alternate;will-change:transform}' +
       '#boot .vig{position:fixed;inset:0;background:radial-gradient(circle at 50% 45%,rgba(0,0,0,0) 38%,rgba(4,8,14,.78) 100%);pointer-events:none;z-index:1}' +
       '#boot .wrap{position:relative;z-index:2}' +
       '@keyframes bootDrift{0%{transform:scale(1.06) translate3d(-1.2%,-.8%,0)}100%{transform:scale(1.14) translate3d(1.2%,1%,0)}}' +
