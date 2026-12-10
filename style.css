@@ -542,8 +542,8 @@ html.app-hidden *,html.app-hidden *::before,html.app-hidden *::after{
   animation-play-state:paused !important;transition:none !important}
 
 /* ---- item 21: the selection ring draws itself ---- */
-#selring{fill:none;stroke:#ffd977;stroke-width:2.4;vector-effect:non-scaling-stroke;pointer-events:none;
-  stroke-dasharray:100;stroke-dashoffset:0;opacity:.95}
+#selring{fill:none !important;stroke:#ffd977;stroke-width:2.6;vector-effect:non-scaling-stroke;pointer-events:none;
+  stroke-dasharray:100;stroke-dashoffset:0;opacity:.95;filter:drop-shadow(0 0 5px rgba(255,214,110,.55))}
 #selring.draw{animation:ringIn .6s cubic-bezier(.2,.7,.2,1) both}
 @keyframes ringIn{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
 /* ---- item 22: war and alliance read on the map ---- */
