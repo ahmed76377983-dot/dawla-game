@@ -859,7 +859,7 @@ window.UI = (function () {
     }
     cardEl.innerHTML = h;
     cardEl.style.display = 'block';
-    var w = 420, hh = cardEl.offsetHeight || 430;
+    var w = 470, hh = cardEl.offsetHeight || 430;
     var cx = Math.max(12, Math.min(1920 - w - 12, x + 26));
     var cy = Math.max(122, Math.min(1080 - hh - 14, y - hh / 2));
     cardEl.style.left = cx + 'px';
