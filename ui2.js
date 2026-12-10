@@ -795,9 +795,19 @@ window.UI = (function () {
       : G.stats(iso);
     var r = iso === S.me ? 100 : G.rel(iso);
     var nm = G.nameOf(iso);
+    var sub = '';
+    if (iso === S.me) {
+      sub = 'دولتك · رتبة ' + (S.rank ? '#' + S.rank : '—');
+    } else {
+      sub = 'علاقة ' + num(r);
+      if (S.d.war[iso]) sub += ' · حرب';
+      else if (S.d.ally[iso]) sub += ' · حليف';
+      else if (S.d.pact[iso]) sub += ' · ميثاق';
+      else if (S.d.embargo[iso]) sub += ' · حظر';
+    }
     var h = '<div class="ch" style="position:relative;overflow:hidden">' + landmark(iso) +
       '<img src="' + G.flag(iso) + '">' + portrait(iso, 34) +
-      '<span class="nm">' + nm + '</span>' +
+      '<span class="nm">' + nm + '<em class="sub">' + sub + '</em></span>' +
       '<button class="cls" data-close="card">×</button></div>';
     var file = iso === S.me ? null : (S.intel && S.intel[iso]);
     var approx = iso !== S.me && !file && S.spy && S.spy.level >= 3;
@@ -806,14 +816,23 @@ window.UI = (function () {
       if (approx) return '~' + fmt(Math.round(v / 10) * 10);
       return '؟';
     }
-    h += '<div class="grid">' +
-      kv('السكان', hid(c.pop, function (v) { return v >= 100 ? Math.round(v) + 'M' : v.toFixed(1) + 'M'; })) +
-      kv('الجيش', hid(c.army, fmtK)) +
-      kv('الميزانية', hid(c.budget, fmtB)) +
-      kv('الدين', hid(c.debt || 0, fmtB)) +
-      kv('الغذاء', hid(c.food, num)) +
-      kv('الطاقة', hid(c.energy, num)) +
-      kv('الصناعة', hid(c.industry, num)) +
+    var CAPS = { pop: 320, army: 1600, budget: 600, debt: 600, food: 100, energy: 100, industry: 100 };
+    var known = (iso === S.me || !!file);
+    function bar(key, label, val, fmt) {
+      var cap = CAPS[key] || 100;
+      var pct = known ? Math.max(3, Math.min(100, (Math.abs(val) / cap) * 100)) : 0;
+      return '<div class="st"><span class="k">' + label + '</span>' +
+        '<span class="tr"><i class="' + (known ? '' : 'dim') + '" style="width:' + pct.toFixed(1) + '%"></i></span>' +
+        '<b class="v">' + hid(val, fmt) + '</b></div>';
+    }
+    h += '<div class="stats">' +
+      bar('pop', 'السكان', c.pop, function (v) { return v >= 100 ? Math.round(v) + 'M' : v.toFixed(1) + 'M'; }) +
+      bar('army', 'الجيش', c.army, fmtK) +
+      bar('budget', 'الميزانية', c.budget, fmtB) +
+      bar('debt', 'الدين', c.debt || 0, fmtB) +
+      bar('food', 'الغذاء', c.food, num) +
+      bar('energy', 'الطاقة', c.energy, num) +
+      bar('industry', 'الصناعة', c.industry, num) +
       '</div>';
     if (iso !== S.me && !file) {
       h += '<div class="note">' + (approx ? 'أرقام تقريبية من شبكة التجسس.' : 'الأرقام مخفية — أرسل عملية تجسس لكشفها.') + '</div>';
