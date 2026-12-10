@@ -494,6 +494,7 @@ window.UI = (function () {
       var capW = Math.min(bb.width * 0.95, Math.max(hw * 2.4, bb.width * 0.55));
       el.__maxW = Math.max(12, capW);
       el.__boxW = bb.width;
+      el.__boxH = bb.height;
     }
   }
 
@@ -501,29 +502,31 @@ window.UI = (function () {
     if (!svgEl) return;
     planLabels();
     var s = window.innerWidth / 1920;
+    var kk = k * s;
+    var FS = window.FSZ || (window.FSZ = {});
     var tx = svgEl.querySelectorAll('text.lh, text.lt');
-    declutter(k);
-    for (var j = 0; j < tx.length; j++) {
-      var el = tx[j];
+    var i, el;
+    for (i = 0; i < tx.length; i++) {
+      el = tx[i];
+      el.style.display = '';
       if (el.getAttribute('data-nofit')) { el.style.display = 'none'; continue; }
-      if (el.__f === undefined) el.__f = parseFloat(el.getAttribute('font-size')) || 0;
-      var base = el.__f * s;
-      var px = 6.5 + (base - 6.5) * 0.5;
-      px = Math.max(6.5, Math.min(14, px));
-      el.setAttribute('font-size', (px / (k * s)).toFixed(2));
-      var maxW = el.__maxW;
-      if (maxW) {
-        var len = 0;
-        try { len = el.getComputedTextLength(); } catch (e) { len = 0; }
-        var guard = 0;
-        while (len > maxW && px > 6.2 && guard < 14) {
-          px = Math.max(6.2, px * 0.88);
-          el.setAttribute('font-size', (px / (k * s)).toFixed(2));
-          try { len = el.getComputedTextLength(); } catch (e) { break; }
-          guard++;
-        }
-        if (len > maxW) el.style.display = 'none';
-      }
+      var maxWs = (el.__maxW || 0) * kk;
+      var maxHs = (el.__boxH || 0) * kk;
+      el.setAttribute('font-size', (18 / kk).toFixed(2));
+      var len = 0;
+      try { len = el.getComputedTextLength() * kk; } catch (e) { len = 0; }
+      var px = 18;
+      if (len > 0 && maxWs > 0) px = Math.min(18, 18 * maxWs / len);
+      if (maxHs > 0) px = Math.min(px, maxHs * 0.66);
+      if (px < 13) { el.__px = 0; el.style.display = 'none'; continue; }
+      el.__px = px;
+      el.setAttribute('font-size', (px / kk).toFixed(2));
+      FS[el.getAttribute('data-iso')] = px;
+    }
+    declutter(k);
+    for (i = 0; i < tx.length; i++) {
+      el = tx[i];
+      if (el.getAttribute('data-nofit') || !el.__px) el.style.display = 'none';
     }
   }
   function clampMap() {
