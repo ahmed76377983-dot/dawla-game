@@ -428,20 +428,28 @@ window.UI = (function () {
     updateMinimap();
   }
 
+  /* مصغّر الخريطة: حساب هندسي خالص بدل قراءة getScreenCTM كل إطار
+     (القراءة بعد كتابة transform تفرض إعادة تخطيط متزامنة كل إطار) */
+  var mmLast = '';
   function updateMinimap() {
     var ms = document.getElementById('minisvg');
     if (!ms || !svgEl) return;
     if (!ms.__built) buildMinimap();
     var rc = document.getElementById('minivp');
     if (!rc) return;
-    var m = svgEl.getScreenCTM();
-    if (!m) return;
-    var inv = m.inverse();
-    var p1 = new DOMPoint(0, 0).matrixTransform(inv);
-    var p2 = new DOMPoint(window.innerWidth, window.innerHeight).matrixTransform(inv);
-    var w = Math.max(30, Math.min(1920, p2.x - p1.x)), hh = Math.max(30, Math.min(1080, p2.y - p1.y));
-    rc.setAttribute('x', p1.x.toFixed(1));
-    rc.setAttribute('y', p1.y.toFixed(1));
+    var k = mz.k || 1;
+    var w = 1920 / k, hh = 1080 / k;
+    var x = -mz.x / k, y = -mz.y / k;
+    if (x < 0) { w += x; x = 0; }
+    if (y < 0) { hh += y; y = 0; }
+    if (x + w > 1920) w = 1920 - x;
+    if (y + hh > 1080) hh = 1080 - y;
+    if (w < 24) w = 24; if (hh < 24) hh = 24;
+    var sig = (x|0) + ',' + (y|0) + ',' + (w|0) + ',' + (hh|0);
+    if (sig === mmLast) return;
+    mmLast = sig;
+    rc.setAttribute('x', x.toFixed(1));
+    rc.setAttribute('y', y.toFixed(1));
     rc.setAttribute('width', w.toFixed(1));
     rc.setAttribute('height', hh.toFixed(1));
   }
