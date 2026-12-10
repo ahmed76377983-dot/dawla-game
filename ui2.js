@@ -458,6 +458,7 @@ window.UI = (function () {
       var hw = halfW(best.x, best.y);
       var capW = Math.min(bb.width * 0.95, Math.max(hw * 2.4, bb.width * 0.55));
       el.__maxW = Math.max(12, capW);
+      el.__clearW = Math.max(12, hw * 2);
       el.__boxW = bb.width;
       el.__boxH = bb.height;
       el.__lx = best.x; el.__ly = best.y;
@@ -477,15 +478,15 @@ window.UI = (function () {
       el = tx[i];
       el.style.display = '';
       if (el.getAttribute('data-nofit')) { el.style.display = 'none'; continue; }
-      var maxWs = (el.__maxW || 0) * kk;
+      var clearWs = (el.__clearW || 0) * kk;
       var maxHs = (el.__boxH || 0) * kk;
-      el.setAttribute('font-size', (18 / kk).toFixed(2));
+      el.setAttribute('font-size', (16 / kk).toFixed(2));
       var len = 0;
       try { len = el.getComputedTextLength() * kk; } catch (e) { len = 0; }
-      var px = 18;
-      if (maxWs !== 0) px = Math.min(18, 18 * maxWs / len);
-      if (maxHs !== 0) px = Math.min(px, maxHs * 0.85);
-      if (px < 15) { el.__px = 0; el.style.display = 'none'; continue; }
+      var px = 16;
+      if (clearWs !== 0 && len !== 0) px = Math.min(16, 16 * (clearWs * 0.60) / len);
+      if (maxHs !== 0) px = Math.min(px, maxHs * 0.80);
+      if (px < 11) { el.__px = 0; el.style.display = 'none'; continue; }
       el.__px = px;
       el.setAttribute('font-size', (px / kk).toFixed(2));
       FS[el.getAttribute('data-iso')] = px;
