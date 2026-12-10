@@ -1019,6 +1019,29 @@ window.UI = (function () {
         '</div></div>';
     });
     body += '</div>';
+    var mor = S.morale || { inf: 70, arm: 70, air: 70, navy: 70 };
+    var mAvg = Math.round((mor.inf + mor.arm + mor.air + mor.navy) / 4);
+    body += '<div class="box"><h4>' + ico('sword') + ' روح الوحدات</h4>' +
+      '<div class="big">' + mAvg + '%</div>' +
+      '<div class="s">مشاة ' + Math.round(mor.inf) + '% • مدرعات ' + Math.round(mor.arm) + '% • طيران ' + Math.round(mor.air) + '% • بحرية ' + Math.round(mor.navy) + '%</div>' +
+      '<div class="s">إمداد كافٍ يرفع الروح شهرياً، ونقصه يهبط بها. الروح تدخل في حساب القوة.</div></div>';
+    if (S.civil) {
+      body += '<div class="evt"><div class="h">حرب أهلية</div><div class="d">الجيش منقسم والسخط مرتفع، والدخل انخفض 30%. مصالحة وطنية تكلّف 20 مليار.</div>' +
+        '<div style="margin-top:8px"><button class="b" data-a="reconcile">مصالحة وطنية (20B)</button></div></div>';
+    } else if (S.res.popularity < 30 && S.unrest > 55) {
+      body += '<div class="evt"><div class="h">خطر حرب أهلية</div><div class="d">الشعبية ' + Math.round(S.res.popularity) + ' والسخط ' + Math.round(S.unrest) + '. لو نزلت الشعبية تحت 20 والسخط فوق 65 فالبلاد قد تنفجر.</div></div>';
+    }
+    body += '<div class="grid2" style="margin-top:10px">' +
+      '<div class="box"><h4>' + ico('coin') + ' سوق السلاح</h4><div class="s">شراء فوري بالمال، بلا تدريب وبلا استهلاك للقوة البشرية، لكنه أغلى.</div>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' +
+      [['inf', 'مشاة', 11], ['arm', 'مدرعات', 22], ['air', 'طيران', 40], ['navy', 'بحرية', 46]].map(function (x) {
+        return '<button class="b ghost" data-a="buyunit" data-iso="' + x[0] + '">' + x[1] + ' (' + x[2] + 'B)</button>';
+      }).join('') + '</div></div>' +
+      '<div class="box"><h4>' + ico('build') + ' مصنع الدفاع المحلي</h4><div class="big">المستوى ' + (S.arms || 1) + '/3</div>' +
+      '<div class="s">كل مستوى يضيف 0.85 مليار دخل شهري.</div>' +
+      ((S.arms || 1) >= 3 ? '<span class="tag mid">مكتمل</span>' :
+        '<div style="margin-top:8px"><button class="b" data-a="arms-up">ترقية (' + (14 + (S.arms || 1) * 6) + 'B)</button></div>') +
+      '</div></div>';
     var q = (S.train && S.train.length)
       ? S.train.map(function (t) {
           var un = { inf: 'مشاة', arm: 'مدرعات', air: 'طيران', navy: 'بحرية' }[t.t];
