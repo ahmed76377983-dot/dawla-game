@@ -812,10 +812,10 @@ window.G = (function () {
         return { ok: true, msg: lines.join(' — '), war: win };
       }
       case 'wargoal': {
-        if (!GOALS[val]) return { ok: false, msg: '' };
+        if (!WGOALS[val]) return { ok: false, msg: '' };
         if (!S.goal) S.goal = {};
         S.goal[iso] = val;
-        return { ok: true, msg: 'هدف الحرب مع ' + nm + ': ' + GOALS[val] };
+        return { ok: true, msg: 'هدف الحرب مع ' + nm + ': ' + WGOALS[val] };
       }
       case 'mediate': {
         if (!S.d.war[iso]) return { ok: false, msg: 'لا حرب مع ' + nm };
@@ -1356,8 +1356,8 @@ window.G = (function () {
   }
 
   /* ================= 55: أهداف الحرب وشروط الصلح ================= */
-  var GOALS = { land: 'أرض ومكاسب', regime: 'تغيير النظام', punish: 'تأديب فقط' };
-  var GOALDESC = {
+  var WGOALS = { land: 'أرض ومكاسب', regime: 'تغيير النظام', punish: 'تأديب فقط' };
+  var WGOALDESC = {
     land: 'مكاسب اقتصادية أكبر، لكن العلاقات تنهار',
     regime: 'شعبية أعلى عند النصر، وخسائر أقل في العلاقات',
     punish: 'شعبية سريعة وعلاقات تتضرر أقل، بلا مكاسب'
@@ -2309,6 +2309,6 @@ window.G = (function () {
     OUTLETS: OUTLETS, outlets: outlets, outletDef: outletDef, ANAME: ANAME, MNAME: MNAME,
     PARTIES: PARTIES, parties: parties, RATINGS: RATINGS, ratingName: ratingName, LINES: LINES,
     TERNAME: TERNAME, terrainOf: terrainOf, TERRAIN: TERRAIN,
-    GOALS: GOALS, GOALDESC: GOALDESC, goalOf: goalOf, cfOf: cfOf
+    WGOALS: WGOALS, WGOALDESC: WGOALDESC, goalOf: goalOf, cfOf: cfOf
   };
 })();
