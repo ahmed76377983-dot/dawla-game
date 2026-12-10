@@ -1033,7 +1033,8 @@ window.G = (function () {
         if (!spend(1)) return noOrders();
         S.sanction = Math.max(0, (S.sanction || 0) - 2);
         S.res.popularity = clamp(S.res.popularity - 3, 0, 100);
-        return { ok: true, msg: 'خطوة امتثال: العقوبات تراجعت إلى ' + SANCN[sancTier()] + ' (شعبية -3)' };
+        var nt = sancTier();
+        return { ok: true, msg: 'خطوة امتثال: العقوبات الآن ' + SANCN[nt] + ' (' + (S.sanction || 0) + ' من ٢٠) — شعبية -3' };
       }
       case 'devalue': {
         if (!S.cur) S.cur = { rate: 100 };
