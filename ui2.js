@@ -272,14 +272,15 @@ window.UI = (function () {
     setTimeout(function () { el.classList.remove('flash-up', 'flash-dn'); }, 800);
   }
 
-  function chip(el, txt, tone) {
+  function chip(el, txt, tone, key) {
     if (!el) return;
-    if (el.__t === txt) return;
+    if (el.__k === key) return;
+    el.__k = key;
     el.__t = txt;
     el.textContent = txt;
     el.className = 'delta' + (tone === 'dn' ? ' down' : '');
     clearTimeout(el.__h);
-    el.__h = setTimeout(function () { el.textContent = ''; el.className = 'delta'; el.__t = ''; }, 6000);
+    el.__h = setTimeout(function () { el.textContent = ''; el.className = 'delta'; }, 7000);
   }
 
   function refresh() {
@@ -300,8 +301,8 @@ window.UI = (function () {
     db.textContent = ''; dp.textContent = '';
     if (S.last && S.last.lines) {
       var bl = S.last.lines[0], pl = S.last.lines[5];
-      if (bl) chip(db, bl.v, bl.tone);
-      if (pl) chip(dp, pl.v, pl.tone);
+      if (bl) chip(db, bl.v, bl.tone, S.turn);
+      if (pl) chip(dp, pl.v, pl.tone, S.turn);
     }
     document.getElementById('d-people').textContent = '+' + Math.round(S.pop * 0.009 * 10) / 10;
     document.getElementById('d-army').textContent = S.last ? (S.last.lines[4] ? S.last.lines[4].v : '') : '';
@@ -490,13 +491,14 @@ window.UI = (function () {
       if (el.getAttribute('data-nofit')) { el.style.display = 'none'; continue; }
       var clearWs = (el.__clearW || 0) * kk;
       var maxHs = (el.__boxH || 0) * kk;
-      var areaScr = (el.__boxW || 0) * (el.__boxH || 0) * kk * kk;
-      var fillPct = areaScr > 18000 ? 0.75 : 0.60;
+      var boxWs = (el.__boxW || 0) * kk;
+      var big = boxWs > 70;
+      var allowW = big ? Math.min(boxWs * 0.78, Math.max(clearWs, boxWs * 0.70)) : clearWs * 0.60;
       el.setAttribute('font-size', (16 / kk).toFixed(2));
       var len = 0;
       try { len = el.getComputedTextLength() * kk; } catch (e) { len = 0; }
       var px = 16;
-      if (clearWs !== 0 && len !== 0) px = Math.min(16, 16 * (clearWs * fillPct) / len);
+      if (allowW !== 0 && len !== 0) px = Math.min(16, 16 * allowW / len);
       if (maxHs !== 0) px = Math.min(px, maxHs * 0.80);
       if (px < 11) { el.__px = 0; el.style.display = 'none'; continue; }
       el.__px = px;
