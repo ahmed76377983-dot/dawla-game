@@ -1761,6 +1761,6 @@ window.G = (function () {
     act: act, endMonth: endMonth, nameOf: nameOf, stats: stats, rel: rel,
     strength: strength, flag: flag, clamp: clamp, BUILD: BUILD, MINP: MINP, TRAITS: TRAITS,
     ACHS: ACHS, CRISES: CRISES, OPPTR: OPPTR, DECS: DECS, TECHS: TECHS, INFRA: INFRA, ERAS: ERAS, GOALS: GOALS,
-    TEMPER: TEMPER, MAJORS: MAJORS, leaderOf: leaderOf, GOODS: GOODS
+    TEMPER: TEMPER, MAJORS: MAJORS, leaderOf: leaderOf, GOODS: D.GOODS
   };
 })();
