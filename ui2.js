@@ -1138,6 +1138,10 @@ window.UI = (function () {
       '<div style="margin-top:8px"><button class="b" data-panel="imports">افتح الواردات</button></div></div>' +
       '<div class="box"><h4>المجتمع</h4><div class="s">فئات وتنظيمات مسلحة وسوق سوداء.</div>' +
       '<div style="margin-top:8px"><button class="b" data-panel="society">افتح المجتمع</button></div></div>' +
+      '<div class="box"><h4>شجرة البحث</h4><div class="s">تقنيات تفتح تقنيات.</div>' +
+      '<div style="margin-top:8px"><button class="b" data-panel="tech">افتح البحث</button></div></div>' +
+      '<div class="box"><h4>المسار والترتيب</h4><div class="s">عصور وأهداف وترتيب عالمي.</div>' +
+      '<div style="margin-top:8px"><button class="b" data-panel="rank">افتح المسار</button></div></div>' +
       '<div class="box"><h4>القرارات</h4><div class="s">قرارات رئاسية معلّقة.</div>' +
       '<div style="margin-top:8px"><button class="b" data-panel="decisions">افتح القرارات</button></div></div>' +
       '<div class="box"><h4>الإعلام</h4><div class="s">حملات وسيطرة على الصحافة.</div>' +
@@ -1340,6 +1344,61 @@ window.UI = (function () {
     sheet('القضاء والمحاكمات', 'فساد ومحاكمات', body);
   };
 
+  PANELS.tech = function () {
+    var S = G.state();
+    var tc = S.tech || { pts: 0, done: [] };
+    var body = '<div class="hint">نقاط البحث تتراكم كل شهر من العلوم والتعليم والصناعة. كل تقنية تحتاج نقاطاً وقد تحتاج تقنية سابقة.</div>';
+    body += '<div class="box"><h4>' + ico('flask') + ' نقاط البحث</h4><div class="big">' + Math.round(tc.pts) + '</div>' +
+      '<div class="s">تقنيات مكتملة ' + tc.done.length + ' من ' + (G.TECHS || []).length + '</div></div><div class="grid2" style="margin-top:10px">';
+    (G.TECHS || []).forEach(function (t) {
+      var done = tc.done.indexOf(t.id) >= 0;
+      var preOk = t.pre.every(function (p) { return tc.done.indexOf(p) >= 0; });
+      var can = !done && preOk && tc.pts >= t.c;
+      var preNames = t.pre.map(function (p) {
+        var nm = p;
+        (G.TECHS || []).forEach(function (x) { if (x.id === p) nm = x.n; });
+        return nm;
+      }).join('، ');
+      body += '<div class="box"><h4>' + t.n + '</h4>' +
+        '<div class="s">' + t.d + '</div>' +
+        '<div class="s">' + (t.pre.length ? 'يحتاج: ' + preNames : 'بدون متطلب سابق') + '</div>' +
+        '<div style="margin-top:8px;display:flex;align-items:center;gap:8px">' +
+        (done ? '<span class="tag mid">مكتملة</span>' :
+          '<button class="b' + (can ? '' : ' ghost') + '" data-a="research" data-iso="' + t.id + '">ابحث (' + t.c + ' نقطة)</button>') +
+        '</div></div>';
+    });
+    body += '</div>';
+    sheet('شجرة البحث', 'تقنية تفتح تقنية', body);
+  };
+
+  PANELS.rank = function () {
+    var S = G.state();
+    var eras = G.ERAS || [{ n: 'دولة ناشئة' }];
+    var era = S.era || 0;
+    var body = '<div class="grid2"><div class="box"><h4>' + ico('globe') + ' العصر</h4>' +
+      '<div class="big">' + (eras[era] ? eras[era].n : '') + '</div>' +
+      '<div class="bar"><i class="gold" style="width:' + Math.round(era / (eras.length - 1) * 100) + '%"></i></div>' +
+      '<div class="s">' + eras.map(function (e, i) { return (i === era ? '★ ' : '') + e.n; }).join(' • ') + '</div></div>' +
+      '<div class="box"><h4>' + ico('star') + ' الترتيب العالمي</h4><div class="big">#' + (S.rank || 0) + '</div>' +
+      '<div class="s">من ' + (Object.keys(S.rel).length + 1) + ' دولة — يُحسب من الاقتصاد والصناعة والجيش والهيبة</div></div></div>';
+    body += '<div class="box" style="margin-top:10px"><h4>أقوى الدول</h4><div class="s">' +
+      (S.rankTop || []).map(function (r, i) {
+        return (i + 1) + '. ' + G.nameOf(r.i) + ' — ' + r.s;
+      }).join('<br>') + '<br><b>أنت — ' + (S.rank || 0) + '</b></div></div>';
+    var goals = G.GOALS || [];
+    var got = S.goals || [];
+    body += '<div class="box" style="margin-top:10px"><h4>' + ico('flag') + ' الأهداف</h4><div class="s">' +
+      goals.map(function (g) {
+        var on = got.indexOf(g.id) >= 0;
+        return (on ? '✔ ' : '• ') + g.n + ' — ' + g.d;
+      }).join('<br>') + '</div><div class="s">' + got.length + ' من ' + goals.length + ' محققة</div></div>';
+    if (S.endgame) {
+      body += '<div class="box" style="margin-top:10px"><h4>نهاية الحقبة</h4><div class="s">وصلت إلى ' + S.endgame +
+        ' بـ ' + got.length + ' أهداف وترتيب #' + (S.rank || 0) + '. يمكنك متابعة الحكم.</div></div>';
+    }
+    sheet('المسار والترتيب', 'عصور وأهداف وترتيب', body);
+  };
+
   PANELS.build = function () {
     var S = G.state();
     var q = (S.build && S.build.length) ? S.build.map(function (b) {
@@ -1351,6 +1410,17 @@ window.UI = (function () {
       var p = G.BUILD[k];
       body += '<div class="box"><h4>' + p.n + '</h4><div class="s">' + p.d + ' • ' + p.months + ' شهر</div>' +
         '<div style="margin-top:8px"><button class="b" data-a="build" data-iso="' + k + '">ابدأ (' + p.cost + 'B)</button></div></div>';
+    });
+    body += '</div>';
+    var inf = S.infra || { roads: 1, power: 1, water: 1, net: 1 };
+    body += '<div class="grid2" style="margin-top:10px">';
+    Object.keys(G.INFRA || {}).forEach(function (k) {
+      var p = G.INFRA[k], lv = inf[k] || 1;
+      body += '<div class="box"><h4>' + p.n + '</h4>' +
+        '<div class="big">المستوى ' + lv + ' / 5</div>' +
+        '<div class="s">' + p.d + '</div>' +
+        '<div style="margin-top:8px">' + (lv >= 5 ? '<span class="tag mid">أعلى مستوى</span>' :
+          '<button class="b" data-a="infraup" data-iso="' + k + '">ترقية (' + p.c[lv - 1] + 'B)</button>') + '</div></div>';
     });
     body += '</div>';
     sheet('الإنشاءات', 'مشاريع تأخذ شهوراً', body);
@@ -1464,6 +1534,9 @@ window.UI = (function () {
     h += '</div>';
     if (rep.reactions && rep.reactions.length) {
       h += '<div class="box"><h4>ردود فعل العالم</h4><div class="s">' + rep.reactions.join('<br>') + '</div></div>';
+    }
+    if (rep.g8 && rep.g8.length) {
+      h += '<div class="box"><h4>البحث والمسار</h4><div class="s">' + rep.g8.join('<br>') + '</div></div>';
     }
     if (rep.g7 && rep.g7.length) {
       h += '<div class="box"><h4>المؤشرات والقرارات</h4><div class="s">' + rep.g7.join('<br>') + '</div></div>';
