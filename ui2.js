@@ -1100,7 +1100,7 @@ window.UI = (function () {
             ? '<span class="tag">هدنة ' + G.cfOf(iso) + ' شهر</span>'
             : '<button class="b danger" data-a="war" data-iso="' + iso + '">أعلن الحرب</button>')) +
         '</div>' +
-        '<div class="sp wgoal"><button class="gchip on" data-a="cyclegoal" data-iso="' + iso + '">الهدف: ' + G.GOALS[G.goalOf(iso)] + '</button></div>' +
+        '<div class="sp wgoal"><button class="gchip on" data-a="cyclegoal" data-iso="' + iso + '">الهدف: ' + G.WGOALS[G.goalOf(iso)] + '</button></div>' +
         '</div>';
     });
     body = '<div class="hint">اختر هدف الحرب لكل دولة: الأرض والمكاسب، تغيير النظام، أو تأديب فقط. الهدف يحدد مكاسب النصر وخسائر العلاقات.</div>' + body;
