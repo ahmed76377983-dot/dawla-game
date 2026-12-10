@@ -1000,6 +1000,7 @@ window.UI = (function () {
   }
   function closeSheet() {
     curPanel = null; sheetEl.style.display = 'none'; sheetEl.innerHTML = '';
+    try { document.getElementById('stage').classList.remove('cine'); } catch (e0) {}
     var bs = document.querySelectorAll('#ui .btn[data-panel]');
     for (var i = 0; i < bs.length; i++) bs[i].classList.remove('active');
   }
@@ -1556,15 +1557,26 @@ window.UI = (function () {
     if (vals.length === 1) vals = [vals[0], vals[0]];
     var mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals);
     if (mx === mn) mx = mn + 1;
-    var pts = vals.map(function (v, i) {
-      var x = pad + i * (w - pad * 2) / Math.max(1, vals.length - 1);
-      var y = h - pad - (v - mn) / (mx - mn) * (h - pad * 2);
-      return Math.round(x) + ',' + Math.round(y);
-    }).join(' ');
-    return '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:150px">' +
-      '<rect x="0" y="0" width="' + w + '" height="' + h + '" fill="rgba(255,255,255,.04)"/>' +
-      '<polyline points="' + pts + '" fill="none" stroke="' + color + '" stroke-width="3" stroke-linejoin="round"/>' +
-      '</svg><div class="s">' + label + ' • الأدنى ' + Math.round(mn) + ' • الأعلى ' + Math.round(mx) + '</div>';
+    var xy = vals.map(function (v, i) {
+      return {
+        x: pad + i * (w - pad * 2) / Math.max(1, vals.length - 1),
+        y: h - pad - (v - mn) / (mx - mn) * (h - pad * 2)
+      };
+    });
+    var line = xy.map(function (q, i) { return (i ? 'L' : 'M') + q.x.toFixed(1) + ' ' + q.y.toFixed(1); }).join(' ');
+    var area = line + ' L' + xy[xy.length - 1].x.toFixed(1) + ' ' + (h - pad) + ' L' + xy[0].x.toFixed(1) + ' ' + (h - pad) + ' Z';
+    var gid = 'cg' + (chartSVG.__n = (chartSVG.__n || 0) + 1);
+    var dots = xy.map(function (q, i) {
+      return '<circle class="cdot" style="animation-delay:' + (350 + i * 40) + 'ms" cx="' + q.x.toFixed(1) + '" cy="' + q.y.toFixed(1) + '" r="3.6" fill="#0e1c2c" stroke="' + color + '" stroke-width="2"/>';
+    }).join('');
+    return '<svg class="chart" viewBox="0 0 ' + w + ' ' + h + '">' +
+      '<defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="' + color + '" stop-opacity=".42"/>' +
+      '<stop offset="1" stop-color="' + color + '" stop-opacity="0"/></linearGradient></defs>' +
+      '<rect x="0" y="0" width="' + w + '" height="' + h + '" fill="rgba(255,255,255,.03)"/>' +
+      '<path class="cA" d="' + area + '" fill="url(#' + gid + ')"/>' +
+      '<path class="cL" d="' + line + '" fill="none" stroke="' + color + '" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" pathLength="100"/>' +
+      dots + '</svg><div class="s">' + label + ' • الأدنى ' + num(Math.round(mn)) + ' • الأعلى ' + num(Math.round(mx)) + '</div>';
   }
 
   PANELS.charts = function () {
@@ -1637,11 +1649,17 @@ window.UI = (function () {
   }
   window.__shareReport = shareReport;
 
+  var setTab = 'display';
   PANELS.settings = function () {
     var S = G.state();
     var st = S.set || {};
-    var body = '<div class="hint">كل ما هنا يُحفظ مع اللعبة ويعود كما هو عند فتحها.</div>';
+    var body = '<div class="tabs">' +
+      [['display', 'العرض'], ['sound', 'الصوت'], ['game', 'اللعبة']].map(function (t) {
+        return '<button class="tab' + (setTab === t[0] ? ' on' : '') + '" data-a="settab" data-iso="' + t[0] + '">' + t[1] + '</button>';
+      }).join('') + '</div>';
+    body += '<div class="hint">كل ما هنا يُحفظ مع اللعبة ويعود كما هو عند فتحها.</div>';
     body += '<div class="grid2">';
+    if (setTab === 'display') {
     body += '<div class="box"><h4>' + ico('globe') + ' السمة</h4><div class="s">ليلي داكن أو نهاري أفتح.</div>' +
       '<div style="display:flex;gap:8px;margin-top:8px">' +
       '<button class="b' + (st.theme === 'day' ? '' : ' ghost') + '" data-a="settheme" data-iso="day">نهاري</button>' +
@@ -1651,6 +1669,8 @@ window.UI = (function () {
       [['s', 'صغير'], ['m', 'متوسط'], ['l', 'كبير']].map(function (p) {
         return '<button class="b' + ((st.size || 'm') === p[0] ? '' : ' ghost') + '" data-a="setsize" data-iso="' + p[0] + '">' + p[1] + '</button>';
       }).join('') + '</div></div>';
+    }
+    if (setTab === 'game') {
     body += '<div class="box"><h4>' + ico('play') + ' سرعة الوقت</h4><div class="s">' +
       'التشغيل التلقائي ينهي الشهور وحده — يتوقف عند أي نافذة مفتوحة.</div>' +
       '<div style="display:flex;gap:8px;margin-top:8px">' +
@@ -1658,6 +1678,8 @@ window.UI = (function () {
         return '<button class="b' + ((st.speed || 1) === sp ? '' : ' ghost') + '" data-a="setspeed" data-iso="' + sp + '">' + sp + 'x</button>';
       }).join('') +
       '<button class="b' + (st.auto ? '' : ' ghost') + '" data-a="autoplay">' + (st.auto ? 'أوقف التشغيل' : 'شغّل تلقائياً') + '</button></div></div>';
+    }
+    if (setTab === 'sound') {
     body += '<div class="box"><h4>' + ico('gear') + ' الصوت والحركة</h4><div class="s">' +
       'الصوت ' + (st.sound ? 'مفعّل' : 'مكتوم') + ' • الاهتزاز ' + (st.haptics ? 'مفعّل' : 'مغلق') +
       ' • الحركة ' + (st.motion ? 'مفعّلة' : 'مغلقة') + '</div>' +
@@ -1665,6 +1687,7 @@ window.UI = (function () {
       '<button class="b' + (st.sound ? '' : ' ghost') + '" data-a="setsound">' + (st.sound ? 'اكتم الصوت' : 'فعّل الصوت') + '</button>' +
       '<button class="b' + (st.haptics ? '' : ' ghost') + '" data-a="sethaptics">الاهتزاز</button>' +
       '<button class="b' + (st.motion ? '' : ' ghost') + '" data-a="setmotion">الحركة</button></div></div>';
+    }
     body += '</div>';
     body += '<div class="box" style="margin-top:10px"><h4>' + ico('info') + ' الحفظ والمتابعة</h4>' +
       '<div class="s">اللعبة تحفظ نفسها بعد كل أمر وكل شهر. عند فتحها تعود من آخر حفظ.</div>' +
@@ -1900,6 +1923,7 @@ window.UI = (function () {
   }
   function doEndMonth() {
     var rep = G.endMonth();
+    try { document.getElementById('stage').classList.add('cine'); } catch (e0) {}
     if (window.__sfx) window.__sfx('month');
     curPanel = null;
     var h = '<div class="hd"><span class="t">تقرير ' + monthName(rep.m) + ' ' + rep.y + '</span>' +
@@ -2002,6 +2026,8 @@ window.UI = (function () {
       openPanel('settings');
       return;
     }
+    if (a === 'settab') { setTab = iso; openPanel('settings'); return; }
+    if (a === 'legend') { var lg = document.getElementById('legend'); if (lg) lg.classList.toggle('on'); return; }
     if (a === 'askwar') { pendingWar = iso; rerender(); return; }
     if (a === 'cancelwar') { pendingWar = null; rerender(); return; }
     var res = G.act(a, iso);
@@ -2270,6 +2296,27 @@ document.addEventListener('DOMContentLoaded', function () { window.UI.init(); })
     w.addEventListener('click', function (e) { if (e.target === w) close(); });
     return w;
   }
+  /* ---------- item 34: مفتاح الخريطة ---------- */
+  function buildLegend() {
+    var st = document.getElementById('stage');
+    if (!st || document.getElementById('legend')) return;
+    var b = document.createElement('button');
+    b.id = 'lgbtn';
+    b.className = 'lgbtn';
+    b.setAttribute('data-a', 'legend');
+    b.textContent = 'مفتاح الخريطة';
+    st.appendChild(b);
+    var d = document.createElement('div');
+    d.id = 'legend';
+    d.innerHTML = '<div class="lgh">ماذا يعني اللون على الخريطة</div>' +
+      '<div class="lgr"><i class="sw me"></i>دولتك — حد ذهبي</div>' +
+      '<div class="lgr"><i class="sw ally"></i>حليف — حد أخضر</div>' +
+      '<div class="lgr"><i class="sw war"></i>حرب — حد أحمر</div>' +
+      '<div class="lgr"><i class="sw tint"></i>تلوين الحالة: أخضر راضٍ، أصفر متردد، أحمر معادٍ</div>' +
+      '<div class="lgr"><i class="sw plain"></i>بقية الدول — حدود بيضاء باهتة</div>';
+    st.appendChild(d);
+  }
+
   /* ---------- الأرقام بالخط العربي في كل الواجهة ---------- */
   var ARD = '٠١٢٣٤٥٦٧٨٩';
   function arS(t) { return t.replace(/[0-9]/g, function (d) { return ARD.charAt(+d); }); }
@@ -2306,6 +2353,7 @@ document.addEventListener('DOMContentLoaded', function () { window.UI.init(); })
   }
   ready(function () {
     try { arStart(); } catch (e) {}
+    try { buildLegend(); } catch (e) {}
     document.addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('[data-a]') : null;
       if (!b || b.getAttribute('data-ok') === '1') return;
