@@ -751,3 +751,9 @@ html.app-hidden *,html.app-hidden *::before,html.app-hidden *::after{
 .seatrow .pbar{flex:1;height:9px;border-radius:5px;background:rgba(31,52,74,.12);overflow:hidden;position:relative}
 .seatrow .pbar i{position:absolute;right:0;top:0;bottom:0;border-radius:5px}
 .seatrow .pv{font-size:11px;font-weight:800;color:#1b2430;width:26px;text-align:center}
+
+/* d58: war goals chips */
+.wgoal{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 2px}
+.gchip{height:26px;padding:0 10px;border-radius:13px;border:1px solid rgba(201,166,94,.35);
+ background:rgba(12,20,32,.55);color:#cbbf9e;font:600 12px/1 inherit;cursor:pointer}
+.gchip.on{background:linear-gradient(180deg,#e2c07a,#b98f3e);color:#20180a;border-color:#e2c07a}
