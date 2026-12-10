@@ -1308,7 +1308,8 @@ window.UI = (function () {
       '<div style="margin-top:8px"><button class="b" data-panel="nuke">افتح البرنامج</button></div></div>' +
       '<div class="box"><h4>مجلس الوزراء</h4><div class="s">وزراء وصفات واضطراب.</div>' +
       '<div style="margin-top:8px;display:flex;gap:8px"><button class="b" data-panel="cabinet">افتح المجلس</button><button class="b" data-panel="council">مجلس المستشارين</button></div>' +
-      '<div style="margin-top:8px;display:flex;gap:8px"><button class="b" data-panel="leaders">قادة العالم</button><button class="b" data-panel="contracts">عقود التجارة</button></div></div>' +
+      '<div style="margin-top:8px;display:flex;gap:8px"><button class="b" data-panel="leaders">قادة العالم</button><button class="b" data-panel="contracts">عقود التجارة</button></div>' +
+      '<div style="margin-top:8px"><button class="b" data-panel="blocvote">تصويت الكتل</button></div></div>' +
       '<div class="box"><h4>الإنشاءات</h4><div class="s">مشاريع تأخذ شهوراً.</div>' +
       '<div style="margin-top:8px"><button class="b" data-panel="build">افتح الإنشاءات</button></div></div>' +
       '<div class="box"><h4>الواردات</h4><div class="s">عروض استيراد شهرية.</div>' +
@@ -1552,6 +1553,51 @@ window.UI = (function () {
     }
     sheet('عقود التجارة', 'كمية، سعر، والتزام شهري', body);
   };
+  /* ------------------------------- 45: تصويت الكتل ------------------------------- */
+  PANELS.blocvote = function () {
+    var S = G.state();
+    var orgs = Object.keys(S.d.org || {});
+    var body = '<div class="hint">قبل أي قرار في الكتلة، استمل الأعضاء واحداً واحداً. المتردد لا يُحسب معك ولا عليك.</div>';
+    if (!orgs.length) {
+      body += emptyBox('diplo', 'لست عضواً في أي كتلة', 'انضم إلى الجامعة العربية أو الاتحاد الأفريقي أو بريكس من لوحة الدبلوماسية أولاً.');
+      sheet('تصويت الكتل', 'استمالة ثم قرار', body);
+      return;
+    }
+    var V = S.vote;
+    if (!V || V.result) {
+      if (V && V.result) {
+        body += '<div class="vres ' + (V.result === 'pass' ? 'pass' : 'fail') + '">' +
+          (V.result === 'pass' ? 'القرار مرّ' : 'القرار سقط') + ' — ' +
+          (V.res === 'condemn' ? 'قرار إدانة ضدك' : 'قرار دعم لك') + '</div>';
+      }
+      body += '<div class="box"><h4>افتح تصويتاً</h4><div class="s">' +
+        (Object.keys(S.d.war).length || S.sanction ? 'الكتلة تفكر في إدانة سياستك.' : 'الكتلة تفكر في قرار دعم لك.') +
+        '</div><div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">';
+      orgs.forEach(function (o) {
+        var nm = o === 'arab' ? 'الجامعة العربية' : o === 'au' ? 'الاتحاد الأفريقي' : 'بريكس';
+        body += '<button class="b" data-a="openvote" data-iso="' + o + '">' + nm + '</button>';
+      });
+      body += '</div></div>';
+      sheet('تصويت الكتل', 'استمالة ثم قرار', body);
+      return;
+    }
+    var t = G.voteTally();
+    body += '<div class="vtally"><span class="vy">معك ' + t.yes + '</span><span class="vn">ضدك ' + t.no +
+      '</span><span class="va">متردد ' + t.ab + '</span><span class="vo">من ' + t.tot + '</span></div>';
+    body += '<div class="box"><h4>' + (V.res === 'condemn' ? 'قرار إدانة ضدك' : 'قرار دعم لك') + '</h4>';
+    V.members.forEach(function (m) {
+      var lab = m.lean > 0 ? 'معك' : m.lean < 0 ? 'ضدك' : 'متردد';
+      var cls = m.lean > 0 ? 'yes' : m.lean < 0 ? 'no' : 'ab';
+      body += '<div class="vrow"><img class="fg" src="' + G.flag(m.iso) + '">' +
+        '<div><div class="nm">' + G.nameOf(m.iso) + ' <em class="vw">وزن ' + m.w + '</em></div>' +
+        '<div class="m">' + (m.courted ? 'استُملت ' + m.courted + ' مرة' : 'لم تُقترب بعد') + '</div></div>' +
+        '<span class="vs ' + cls + '">' + lab + '</span>' +
+        '<div class="sp"><button class="b ghost" data-a="lobby" data-iso="' + m.iso + '">استمل (3B)</button></div></div>';
+    });
+    body += '<div style="margin-top:10px"><button class="b" data-a="castvote">اعرض القرار للتصويت (نقطة أمر)</button></div></div>';
+    sheet('تصويت الكتل', 'استمالة ثم قرار', body);
+  };
+
   PANELS.nuke = function () {
     var S = G.state();
     var st = S.nuke.stage;
@@ -2042,8 +2088,16 @@ window.UI = (function () {
     body += '<div class="box"><h4>التنظيمات المسلحة</h4>';
     if (!S.groups.length) body += '<div class="s">لا يوجد تنظيم نشط الآن.</div>';
     S.groups.forEach(function (g, i) {
-      body += '<div class="row"><div><div class="nm">' + g.n + '</div><div class="m">القوة ' + g.s + ' • تكلفة شهرية ' + (g.s * 0.02).toFixed(1) + ' مليار</div></div>' +
-        '<div class="sp"><button class="b" data-a="suppress" data-iso="' + i + '">عملية (8B+)</button></div></div>';
+      var md = Math.round(g.mood == null ? 35 : g.mood);
+      body += '<div class="grp"><div class="gh">' + g.n + (g.lead ? ' <em>بقيادة ' + g.lead + '</em>' : '') + '</div>' +
+        '<div class="gm">القوة ' + Math.round(g.s) + ' • التكلفة ' + (g.s * 0.02).toFixed(1) + ' مليار شهرياً' +
+        (g.demn ? ' • تطالب بـ' + g.demn : '') + '</div>' +
+        '<div class="mood"><i style="width:' + md + '%"></i></div>' +
+        '<div class="gbtns">' +
+        '<button class="b" data-a="negotiate" data-iso="' + i + '">تفاوض</button>' +
+        '<button class="b ghost" data-a="refuse" data-iso="' + i + '">ارفض</button>' +
+        '<button class="b ghost" data-a="suppress" data-iso="' + i + '">عملية عسكرية</button>' +
+        '</div></div>';
     });
     body += '</div>';
     body += '<div class="box"><h4>السوق السوداء</h4>' +
