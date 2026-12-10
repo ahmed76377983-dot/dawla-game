@@ -422,11 +422,31 @@ body.showlbl .btn .lbl{display:block}
 /* ===== batch 9: سمات، حجم نص، اهتزاز ===== */
 body.t-s #viewport{zoom:.94}
 body.t-l #viewport{zoom:1.08}
-body.day #mapwrap{filter:brightness(1.14) saturate(1.06)}
-body.day .scrim{background:linear-gradient(180deg,rgba(255,255,255,.22) 0,rgba(255,255,255,.06) 30%,rgba(255,255,255,0) 60%,rgba(255,255,255,.18) 100%)}
-body.day .box{background:#f8f3e6;border-color:#c9a74e}
-body.day .box h4,body.day .box .s,body.day .box .big,body.day .hint{color:#2b2418}
-body.day .sheet .bd{background:#f8f3e6}
+body.day #viewport,body.day #stage{background:#dbe4ee}
+body.day .basemap{filter:brightness(1.32) saturate(1.02) contrast(.96)}
+body.day #mapwrap{filter:none}
+body.day .scrim{display:none}
+body.day .c{stroke:rgba(42,74,104,.55)}
+body.day .c.me{fill:rgba(240,170,40,.24);stroke:#b9871f}
+body.day .c.pl{fill:rgba(240,190,70,.14);stroke:rgba(90,70,20,.45)}
+body.day .coast{stroke:rgba(40,70,100,.50)}
+body.day .lt{fill:#16283a;stroke:#f9fcff;stroke-width:2.4}
+body.day .oc{fill:#3f6f96;opacity:.72}
+body.day .sheet{background:linear-gradient(180deg,#fbf6e8,#efe5cb 70%,#e6d9b8);border-color:#b9973f;
+  box-shadow:0 22px 50px rgba(30,40,60,.35)}
+body.day .sheet .hd{background:linear-gradient(180deg,#eaddb6,#d6c08a);border-bottom-color:#b9973f}
+body.day .sheet .hd .t{color:#2b2418;text-shadow:none}
+body.day .sheet .hd .sub{color:#5c4a26}
+body.day .sheet .hd .ord{color:#6b5322}
+body.day .sheet .bd::-webkit-scrollbar-thumb{background:#c2ab72}
+body.day .box{background:rgba(255,255,255,.55);border-color:#c9a74e}
+body.day .box h4{color:#6b5322}
+body.day .box .s,body.day .hint{color:#5c4a26}
+body.day .box .big{color:#2b2418}
+body.day .toast{background:#fbf6e8;color:#2b2418;border-color:#b9973f}
+body.day .row{background:rgba(255,255,255,.55);border-color:#c9a74e}
+body.day .row .nm{color:#2b2418}
+body.day .row .m{color:#5c4a26}
 @keyframes shakeX{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 .shake{animation:shakeX .32s ease-in-out}
 
