@@ -29,11 +29,11 @@ window.UI = (function () {
     { id: 'diplo', icon: 'chat', style: 'left:332px;bottom:42px;width:84px;height:84px', cls: 'sm', label: 'الدبلوماسية' },
     { id: 'pop', icon: 'smile', style: 'left:876px;bottom:24px;width:88px;height:88px', cls: 'sm', label: 'الشعبية' },
     { id: 'embargo', icon: 'gem', style: 'left:974px;bottom:24px;width:88px;height:88px', cls: 'sm', label: 'الحظر' },
-    { id: 'countries', icon: 'pin', style: 'right:352px;bottom:34px;width:88px;height:88px', cls: 'sm', label: 'الدول' },
-    { id: 'pause', icon: 'pause', style: 'right:150px;bottom:196px;width:88px;height:88px', label: 'إيقاف' },
-    { id: 'endmonth', icon: 'ff', style: 'right:26px;bottom:196px;width:88px;height:88px', label: 'إنهاء الشهر', pulse: true },
+    { id: 'countries', icon: 'pin', style: 'right:352px;bottom:34px;width:80px;height:80px', cls: 'sm', label: 'الدول' },
+    { id: 'pause', icon: 'pause', style: 'right:150px;bottom:196px;width:76px;height:76px', label: 'إيقاف' },
+    { id: 'endmonth', icon: 'ff', style: 'right:26px;bottom:196px;width:76px;height:76px', label: 'إنهاء الشهر', pulse: true },
     { id: 'play', icon: 'play', style: 'right:150px;bottom:96px;width:96px;height:96px', label: 'متابعة' },
-    { id: 'ministries', icon: 'build', style: 'right:26px;bottom:96px;width:96px;height:96px', label: 'الوزارات' }
+    { id: 'ministries', icon: 'build', style: 'right:26px;bottom:96px;width:80px;height:80px', label: 'الوزارات' }
   ];
 
   var STRIP = [
@@ -276,7 +276,7 @@ window.UI = (function () {
     var S = G.state();
     var eb = document.getElementById('v-budget'), ep = document.getElementById('v-pop');
     eb.textContent = fmtB(S.res.budget); flash('budget', fmtB(S.res.budget), eb);
-    ep.textContent = num(S.res.popularity); flash('pop', num(S.res.popularity), ep);
+    ep.textContent = num(Math.max(0, S.res.popularity)); flash('pop', num(Math.max(0, S.res.popularity)), ep);
     document.getElementById('v-orders').textContent = S.orders + '/' + S.maxOrders;
     document.getElementById('v-people').textContent = S.pop.toFixed(1) + 'M';
     document.getElementById('v-army').textContent = fmtK(S.res.army);
@@ -461,6 +461,7 @@ window.UI = (function () {
       el.__boxW = bb.width;
       el.__boxH = bb.height;
       el.__lx = best.x; el.__ly = best.y;
+      el.__bbx = bb.x; el.__bby = bb.y; el.__bbw = bb.width; el.__bbh = bb.height;
     }
   }
 
@@ -484,7 +485,7 @@ window.UI = (function () {
       var px = 18;
       if (maxWs !== 0) px = Math.min(18, 18 * maxWs / len);
       if (maxHs !== 0) px = Math.min(px, maxHs * 0.85);
-      if (px < 13) { el.__px = 0; el.style.display = 'none'; continue; }
+      if (px < 15) { el.__px = 0; el.style.display = 'none'; continue; }
       el.__px = px;
       el.setAttribute('font-size', (px / kk).toFixed(2));
       FS[el.getAttribute('data-iso')] = px;
@@ -527,6 +528,31 @@ window.UI = (function () {
           if (r.left < P.right + 2 && P.left - 2 < r.right && r.top < P.bottom + 2 && P.top - 2 < r.bottom) blocked = true;
         }
         if (!blocked) { ok = true; placed.push(r); }
+      }
+      if (!ok && e3.__bbw) {
+        var gx = 9, gy = 9;
+        for (var aa = 1; aa < gx && !ok; aa++) {
+          for (var bb2 = 1; bb2 < gy && !ok; bb2++) {
+            var qx = e3.__bbx + e3.__bbw * aa / gx;
+            var qy = e3.__bby + e3.__bbh * bb2 / gy;
+            if (!inside(L.p, qx, qy)) continue;
+            e3.setAttribute('x', qx.toFixed(1));
+            e3.setAttribute('y', qy.toFixed(1));
+            var rr = e3.getBoundingClientRect();
+            if (rr.width <= 0 || rr.height <= 0) continue;
+            if (rr.left < 4 || rr.top < 4 || window.innerWidth - 4 < rr.right || window.innerHeight - 4 < rr.bottom) continue;
+            var bl = false;
+            for (var h2 = 0; h2 < hud.length && !bl; h2++) {
+              var hh2 = hud[h2];
+              if (rr.left < hh2.r && hh2.l < rr.right && rr.top < hh2.b && hh2.t < rr.bottom) bl = true;
+            }
+            for (var q2 = 0; q2 < placed.length && !bl; q2++) {
+              var P2 = placed[q2];
+              if (rr.left < P2.right + 2 && P2.left - 2 < rr.right && rr.top < P2.bottom + 2 && P2.top - 2 < rr.bottom) bl = true;
+            }
+            if (!bl) { ok = true; placed.push(rr); }
+          }
+        }
       }
       if (!ok) {
         e3.setAttribute('x', bx.toFixed(1));
