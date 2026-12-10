@@ -1019,6 +1019,10 @@ window.UI = (function () {
       '<div class="box"><h4>المخزون</h4><div class="big">' + num(S.stock.food) + '</div><div class="s">غذاء مخزن • وقود ' + num(S.stock.fuel) + ' • يتلف 3% شهرياً</div></div>' +
       '<div class="box"><h4>الاضطراب</h4><div class="big">' + Math.round(S.unrest) + '</div><div class="s">الوقود ' + Math.round(S.supply.fuel) + ' • الذخيرة ' + Math.round(S.supply.ammo) + '</div></div>' +
       '<div class="box"><h4>الدين العام</h4><div class="big">' + fmtB(S.debt) + '</div><div class="s">فوائد ' + (S.debt * 0.012).toFixed(1) + ' مليار شهرياً</div></div>' +
+      '<div class="box"><h4>البطالة</h4><div class="big">' + ((S.ind ? S.ind.unemp : 12)).toFixed(1) + '%</div><div class="s">تنخفض مع نمو الصناعة</div></div>' +
+      '<div class="box"><h4>التضخم</h4><div class="big">' + ((S.ind ? S.ind.infl : 9)).toFixed(1) + '%</div><div class="s">يرتفع بالعجز والسوق السوداء</div></div>' +
+      '<div class="box"><h4>الأمن</h4><div class="big">' + Math.round(S.ind ? S.ind.sec : 55) + '</div><div class="s">ينخفض بالاضطراب والحروب</div></div>' +
+      '<div class="box"><h4>القبول</h4><div class="big">' + Math.round(S.ind ? S.ind.appr : 50) + '%</div><div class="s">شعبية وأمن وتضخم معاً</div></div>' +
       '</div>';
     var allies = Object.keys(S.d.ally), emb = Object.keys(S.d.embargo), wars = Object.keys(S.d.war);
     body += '<div class="grid2">' +
@@ -1134,6 +1138,12 @@ window.UI = (function () {
       '<div style="margin-top:8px"><button class="b" data-panel="imports">افتح الواردات</button></div></div>' +
       '<div class="box"><h4>المجتمع</h4><div class="s">فئات وتنظيمات مسلحة وسوق سوداء.</div>' +
       '<div style="margin-top:8px"><button class="b" data-panel="society">افتح المجتمع</button></div></div>' +
+      '<div class="box"><h4>القرارات</h4><div class="s">قرارات رئاسية معلّقة.</div>' +
+      '<div style="margin-top:8px"><button class="b" data-panel="decisions">افتح القرارات</button></div></div>' +
+      '<div class="box"><h4>الإعلام</h4><div class="s">حملات وسيطرة على الصحافة.</div>' +
+      '<div style="margin-top:8px"><button class="b" data-panel="media">افتح الإعلام</button></div></div>' +
+      '<div class="box"><h4>القضاء</h4><div class="s">فساد ومحاكمات وإصلاح.</div>' +
+      '<div style="margin-top:8px"><button class="b" data-panel="courts">افتح القضاء</button></div></div>' +
       '<div class="box"><h4>الإنجازات</h4><div class="s">أوسمة مقفولة ومفتوحة.</div>' +
       '<div style="margin-top:8px"><button class="b" data-panel="ach">افتح الإنجازات</button></div></div>' +
       '<div class="box"><h4>الجريدة</h4><div class="s">عدد شهري بعناوين وأعمدة.</div>' +
@@ -1277,6 +1287,59 @@ window.UI = (function () {
     sheet('مجلس الوزراء', 'وزراء وصفات واضطراب', body);
   };
 
+  PANELS.decisions = function () {
+    var S = G.state();
+    var decs = S.decs || [];
+    var body = '<div class="hint">قرارات تنتظر توقيعك. كل قرار يخصم من الميزانية فوراً ويغيّر المؤشرات.</div>';
+    if (!decs.length) body += '<div class="box"><div class="s">لا قرارات معلّقة الآن — تظهر قرارات جديدة كل شهر.</div></div>';
+    decs.forEach(function (id, i) {
+      var d = null;
+      (G.DECS || []).forEach(function (x) { if (x.id === id) d = x; });
+      if (!d) return;
+      body += '<div class="box" style="margin-top:10px"><h4>' + ico('law') + ' ' + d.t + '</h4>' +
+        '<div class="s">' + d.d + '</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">';
+      d.opts.forEach(function (o, j) {
+        body += '<button class="b' + (o.cost ? '' : ' ghost') + '" data-a="dec" data-iso="' + i + ':' + j + '">' + o.n + '</button>';
+      });
+      body += '</div></div>';
+    });
+    sheet('القرارات', 'قرارات رئاسية معلّقة', body);
+  };
+
+  PANELS.media = function () {
+    var S = G.state();
+    var md = S.media || { lvl: 0, spin: 0 };
+    var body = '<div class="hint">الإعلام يحرك الشعبية ببطء ويخفض الاضطراب، والسيطرة على الصحافة ترفع الأمن على حساب الشعبية.</div>';
+    body += '<div class="box"><h4>' + ico('news') + ' الجهاز الإعلامي</h4>' +
+      '<div class="big">المستوى ' + (Math.round(md.lvl * 10) / 10) + ' / 4</div>' +
+      '<div class="bar"><i class="gold" style="width:' + Math.round(md.lvl / 4 * 100) + '%"></i></div>' +
+      '<div class="s">زخم الحملات الحالي ' + (Math.round(md.spin * 100) / 100) + ' — يضيف شعبية كل شهر ثم يتلاشى.</div>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">' +
+      '<button class="b" data-a="tv">حملة تلفزيونية (6B)</button>' +
+      '<button class="b ghost" data-a="social">حملة رقمية (3B)</button>' +
+      '<button class="b ghost" data-a="press">سيطرة على الصحافة (4B)</button>' +
+      '</div></div>';
+    sheet('الإعلام', 'حملات وسيطرة', body);
+  };
+
+  PANELS.courts = function () {
+    var S = G.state();
+    var ct = S.courts || { lvl: 1 };
+    var cor = Math.round(S.corrupt == null ? 22 : S.corrupt);
+    var body = '<div class="hint">الفساد يسحب من الدخل كل شهر. القضاء القوي يخفضه، والمحاكمات تعطي شعبية سريعة.</div>';
+    body += '<div class="grid2"><div class="box"><h4>' + ico('scale') + ' الفساد</h4>' +
+      '<div class="big">' + cor + '%</div>' +
+      '<div class="bar"><i class="' + (cor > 45 ? 'bad' : 'gold') + '" style="width:' + cor + '%"></i></div>' +
+      '<div class="s">يخصم نحو ' + (cor * 0.035).toFixed(1) + ' مليار من الدخل شهرياً.</div></div>' +
+      '<div class="box"><h4>' + ico('law') + ' القضاء</h4><div class="big">المستوى ' + ct.lvl + ' / 4</div>' +
+      '<div class="s">كل مستوى يخفض الفساد 0.4 نقطة شهرياً ويرفع الأمن.</div>' +
+      '<div style="margin-top:8px"><button class="b" data-a="justice">إصلاح قضائي (' + (12 + (ct.lvl - 1) * 8) + 'B)</button></div></div></div>';
+    body += '<div class="box" style="margin-top:10px"><h4>' + ico('warn') + ' محاكمة كبرى</h4>' +
+      '<div class="s">محاكمة علنية لمسؤول فاسد: الفساد -6 والشعبية +2، لكنها تزعج الوزراء.</div>' +
+      '<div style="margin-top:8px"><button class="b" data-a="trial">افتح المحاكمة</button></div></div>';
+    sheet('القضاء والمحاكمات', 'فساد ومحاكمات', body);
+  };
+
   PANELS.build = function () {
     var S = G.state();
     var q = (S.build && S.build.length) ? S.build.map(function (b) {
@@ -1401,6 +1464,9 @@ window.UI = (function () {
     h += '</div>';
     if (rep.reactions && rep.reactions.length) {
       h += '<div class="box"><h4>ردود فعل العالم</h4><div class="s">' + rep.reactions.join('<br>') + '</div></div>';
+    }
+    if (rep.g7 && rep.g7.length) {
+      h += '<div class="box"><h4>المؤشرات والقرارات</h4><div class="s">' + rep.g7.join('<br>') + '</div></div>';
     }
     if (rep.g6 && rep.g6.length) {
       h += '<div class="box"><h4>العالم والحكم</h4><div class="s">' + rep.g6.slice(0, 8).join('<br>') + '</div></div>';
